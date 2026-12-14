@@ -23,7 +23,7 @@ function toWorld(cell: Cell): THREE.Vector3 {
 
 interface PieceView {
   group: THREE.Group
-  ring: THREE.Mesh
+  marker: THREE.Mesh
   seat: number
   piece: number
   from: THREE.Vector3
@@ -256,14 +256,19 @@ export class BoardScene {
       for (let piece = 0; piece < 4; piece++) {
         const group = makeReindeer(TEAM_COLORS[seat])
         group.userData = { seat, piece }
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(0.34, 0.045, 8, 28),
-          new THREE.MeshBasicMaterial({ color: PALETTE.gold, transparent: true, opacity: 0.9 }),
+        const marker = new THREE.Mesh(
+          makeStarGeometry(0.3, 0.13, 0.06),
+          new THREE.MeshStandardMaterial({
+            color: PALETTE.gold,
+            emissive: 0x6b4a12,
+            roughness: 0.35,
+            metalness: 0.4,
+          }),
         )
-        ring.rotation.x = -Math.PI / 2
-        ring.position.y = 0.03
-        ring.visible = false
-        group.add(ring)
+        marker.rotation.x = -Math.PI / 2
+        marker.position.y = 0.95
+        marker.visible = false
+        group.add(marker)
         const home = toWorld(stableSpots(seat)[piece])
         group.position.copy(home).setY(0.37)
         const entry = toWorld(seatPath(seat)[0])
@@ -272,7 +277,7 @@ export class BoardScene {
         this.piecesGroup.add(group)
         this.pieces.push({
           group,
-          ring,
+          marker,
           seat,
           piece,
           from: group.position.clone(),
@@ -357,7 +362,7 @@ export class BoardScene {
     this.rotationTarget = Math.PI / 4 - Math.atan2(base.x, base.z)
 
     for (const view of this.pieces) {
-      view.ring.visible = this.movable.has(view.piece) && view.seat === mySeat
+      view.marker.visible = this.movable.has(view.piece) && view.seat === mySeat
     }
   }
 
@@ -448,9 +453,11 @@ export class BoardScene {
       const turn = shortestAngle(view.facing, view.facingTarget)
       view.facing += turn * Math.min(1, delta * 10)
       view.group.rotation.y = view.facing
-      if (view.ring.visible) {
-        const pulse = 1 + Math.sin(this.clock.elapsedTime * 4) * 0.08
-        view.ring.scale.setScalar(pulse)
+      if (view.marker.visible) {
+        const time = this.clock.elapsedTime
+        view.marker.position.y = 0.95 + Math.sin(time * 3) * 0.06
+        view.marker.rotation.z = time * 0.8
+        view.marker.scale.setScalar(1 + Math.sin(time * 4) * 0.08)
       }
     }
 
@@ -537,6 +544,26 @@ function makeReindeer(color: string): THREE.Group {
     }
   }
   return group
+}
+
+function makeStarGeometry(outer: number, inner: number, depth: number): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape()
+  for (let i = 0; i < 10; i++) {
+    const radius = i % 2 === 0 ? outer : inner
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5
+    const x = Math.cos(angle) * radius
+    const y = Math.sin(angle) * radius
+    if (i === 0) shape.moveTo(x, y)
+    else shape.lineTo(x, y)
+  }
+  shape.closePath()
+  return new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelSize: depth / 2,
+    bevelThickness: depth / 2,
+    bevelSegments: 2,
+  })
 }
 
 function shortestAngle(from: number, to: number): number {
