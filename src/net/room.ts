@@ -10,6 +10,7 @@ import {
   type LobbyPlayer,
   type LobbyState,
 } from './protocol'
+import { iceServers } from './ice'
 
 interface HostPlayer {
   id: string
@@ -48,13 +49,15 @@ export class HostRoom {
     this.players = [
       { id: HOST_ID, name: hostName, seat: 0, token: 'host', peerId: null, connected: true },
     ]
-    this.open()
+    void this.open()
   }
 
-  private open() {
+  private async open() {
     this.callbacks.onCode(this.code)
     this.callbacks.onStatus('connecting')
-    const peer = new Peer(hostPeerId(this.code))
+    const ice = await iceServers()
+    if (this.closed) return
+    const peer = new Peer(hostPeerId(this.code), { config: { iceServers: ice } })
     this.peer = peer
 
     peer.on('open', () => {
@@ -72,7 +75,7 @@ export class HostRoom {
         this.attempts++
         peer.destroy()
         this.code = makeRoomCode()
-        this.open()
+        void this.open()
         return
       }
       this.callbacks.onStatus(type === 'peer-unavailable' ? 'closed' : 'error')
@@ -263,7 +266,7 @@ export class GuestRoom {
     this.name = name
     this.callbacks = callbacks
     this.token = this.loadToken()
-    this.open()
+    void this.open()
   }
 
   private tokenKey() {
@@ -278,10 +281,12 @@ export class GuestRoom {
     return token
   }
 
-  private open() {
+  private async open() {
     if (this.closed) return
     this.callbacks.onStatus(this.retries ? 'reconnecting' : 'connecting')
-    const peer = new Peer()
+    const ice = await iceServers()
+    if (this.closed) return
+    const peer = new Peer({ config: { iceServers: ice } })
     this.peer = peer
     peer.on('open', () => this.connect())
     peer.on('disconnected', () => peer.reconnect())
@@ -332,7 +337,7 @@ export class GuestRoom {
       if (this.peer?.destroyed || this.peer?.disconnected) {
         this.peer?.destroy()
         this.peer = null
-        this.open()
+        void this.open()
       } else if (this.peer?.open) {
         this.connect()
       } else {

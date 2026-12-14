@@ -15,6 +15,7 @@ authoritative host; the others are thin clients connected through WebRTC data ch
 │  Guest UI   │ ◀─────────────────────▶ │             │
 └─────────────┘                         └─────────────┘
         signalling via PeerJS cloud (metadata only)
+        ICE relay via Cloudflare TURN
 ```
 
 ## Layers
@@ -52,7 +53,9 @@ centre.
 ### `src/net` — transport
 
 PeerJS handles signalling and NAT traversal; the public PeerServer cloud provides session
-metadata. Host peer id: `petit-reindeer-<CODE>`.
+metadata, and Cloudflare TURN relays media when a direct path fails. TURN credentials are
+minted by the `/api/turn` Vercel Function from `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`, so the
+TURN key stays server-side. Host peer id: `petit-reindeer-<CODE>`.
 
 The host is authoritative:
 

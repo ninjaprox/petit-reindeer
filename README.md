@@ -30,6 +30,7 @@ present in its original nest.
 ## Stack
 
 Vite, React, TypeScript, Tailwind CSS, shadcn/ui on Base UI, three.js, PeerJS.
+WebRTC uses Cloudflare TURN when the deployment provides credentials.
 The rules engine is framework-free TypeScript and is covered by Vitest.
 
 ## Development
@@ -49,7 +50,7 @@ Requires Node 20+ and pnpm.
 ```
 src/
   game/       board geometry, rules engine and tests
-  net/        PeerJS room transport and wire protocol
+  net/        PeerJS room transport, ICE servers and wire protocol
   scene/      three.js isometric board
   components/ UI primitives and board wrapper
   screens/    home, lobby and game screens
@@ -59,8 +60,14 @@ src/
 ## Hosting
 
 The app is a static site; deploy the `dist/` output anywhere. Multiplayer uses the public
-PeerJS signalling cloud (`0.peerjs.com`) by default, so no server is needed. For heavy traffic,
-point PeerJS at your own signalling server.
+PeerJS signalling cloud (`0.peerjs.com`) by default, so no server is needed for signalling.
+For heavy traffic, point PeerJS at your own signalling server.
+
+The Vercel deployment also serves `/api/turn`, which mints short-lived Cloudflare TURN
+credentials so connections survive strict NATs. Set `TURN_KEY_ID` and
+`TURN_KEY_API_TOKEN` in the project environment (never in the client bundle). Without them
+the endpoint answers 503 and peers fall back to STUN. It is a Vercel Function, so use
+`vercel dev` rather than `pnpm dev` when testing TURN locally.
 
 See [PRD.md](./PRD.md) for the product definition, [ARCHITECTURE.md](./ARCHITECTURE.md) for the
 technical design, [DESIGN.md](./DESIGN.md) for the visual language, and [AGENTS.md](./AGENTS.md)
