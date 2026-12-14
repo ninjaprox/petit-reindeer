@@ -1,7 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
 const TURN_API = 'https://rtc.live.cloudflare.com/v1/turn/keys'
-const TTL_SECONDS = 86400
+// Credentials outlive the cache by an hour, so a client never receives one
+// with less than an hour left. Short lifetimes bound what a leaked one is worth.
+const TTL_SECONDS = 7200
 const CACHE_MS = 60 * 60 * 1000
 const LIMIT = 5
 const WINDOW_MS = 60_000
