@@ -3,16 +3,62 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 const TURN_API = 'https://rtc.live.cloudflare.com/v1/turn/keys'
 const TTL_SECONDS = 86400
 const CACHE_MS = 60 * 60 * 1000
+const LIMIT = 5
+const WINDOW_MS = 60_000
 
 let cached: { body: string; expires: number } | null = null
+
+const hits = new Map<string, { count: number; reset: number }>()
+
+/**
+ * Fixed-window limit per client. Returns seconds to wait, or 0 when allowed.
+ * shortcut: in-memory and per instance, move to Vercel Firewall or KV for a global limit.
+ */
+export function rateLimited(key: string, now = Date.now()): number {
+  if (hits.size > 1000) {
+    for (const [k, v] of hits) if (v.reset <= now) hits.delete(k)
+  }
+  const entry = hits.get(key)
+  if (!entry || entry.reset <= now) {
+    hits.set(key, { count: 1, reset: now + WINDOW_MS })
+    return 0
+  }
+  if (entry.count >= LIMIT) return Math.ceil((entry.reset - now) / 1000)
+  entry.count++
+  return 0
+}
 
 /**
  * Vercel function: mints short-lived Cloudflare TURN credentials so the TURN key
  * never reaches the browser. Falls back to an error the client can ignore.
  */
-export default async function handler(_req: IncomingMessage, res: ServerResponse) {
+export default async function handler(req: IncomingMessage, res: ServerResponse) {
   res.setHeader('content-type', 'application/json')
   res.setHeader('cache-control', 'no-store')
+
+  if (req.method !== 'GET') {
+    res.setHeader('allow', 'GET')
+    res.statusCode = 405
+    res.end(JSON.stringify({ error: 'Method not allowed' }))
+    return
+  }
+
+  const site = req.headers['sec-fetch-site']
+  if (site && site !== 'same-origin' && site !== 'none') {
+    res.statusCode = 403
+    res.end(JSON.stringify({ error: 'Forbidden' }))
+    return
+  }
+
+  const forwarded = req.headers['x-forwarded-for']
+  const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim()
+  const wait = rateLimited(ip || req.socket.remoteAddress || 'unknown')
+  if (wait > 0) {
+    res.setHeader('retry-after', String(wait))
+    res.statusCode = 429
+    res.end(JSON.stringify({ error: 'Too many requests' }))
+    return
+  }
 
   const keyId = process.env.TURN_KEY_ID
   const token = process.env.TURN_KEY_API_TOKEN
