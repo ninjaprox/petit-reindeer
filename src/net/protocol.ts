@@ -49,5 +49,3 @@ export type HostMessage =
 
 export type ConnectionStatus =
   'idle' | 'connecting' | 'connected' | 'reconnecting' | 'closed' | 'error'
-
-export const SEAT_NAMES = ['Cranberry', 'Pine', 'Gold', 'Frost'] as const
