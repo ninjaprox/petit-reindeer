@@ -188,8 +188,7 @@ export function GameScreen({
             )
           ) : (
             <Button
-              size="sm"
-              className="min-w-20"
+              className="h-12 min-w-28 text-base"
               disabled={!myTurn || state.phase !== 'roll'}
               onClick={onRoll}
             >
