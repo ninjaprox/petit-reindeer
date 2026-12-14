@@ -1,0 +1,184 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/dm-sans';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-muted: var(--paper-muted);
+  --color-paper-line: var(--paper-line);
+  --color-snow: var(--snow);
+  --color-gold: var(--gold);
+  --color-cranberry: var(--cranberry);
+  --color-cranberry-ink: var(--cranberry-ink);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #0c221c;
+  --foreground: #f7f0df;
+  --card: #123128;
+  --card-foreground: #f7f0df;
+  --popover: #14352b;
+  --popover-foreground: #f7f0df;
+  --primary: #b8384a;
+  --primary-foreground: #fff6e8;
+  --secondary: #1a4436;
+  --secondary-foreground: #f7f0df;
+  --muted: #16372d;
+  --muted-foreground: #9db4a7;
+  --accent: #e0b457;
+  --accent-foreground: #1b2a25;
+  --destructive: #d9584b;
+  --destructive-foreground: #fff6e8;
+  --border: rgba(247, 240, 223, 0.12);
+  --input: rgba(247, 240, 223, 0.08);
+  --ring: #e0b457;
+  --radius: 0.9rem;
+
+  --paper: #f7f0df;
+  --paper-ink: #1b2a25;
+  --paper-muted: #6b7a6d;
+  --paper-line: rgba(27, 42, 37, 0.14);
+  --snow: #f7f0df;
+  --gold: #e0b457;
+  --cranberry: #b8384a;
+  --cranberry-ink: #8e2f3a;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: var(--gold);
+    color: var(--paper-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+}
+
+.app-bg {
+  background:
+    radial-gradient(120% 75% at 50% -15%, #1b4436 0%, transparent 62%),
+    radial-gradient(90% 60% at 95% 105%, #14352b 0%, transparent 55%), #0c221c;
+}
+
+.snowflake {
+  opacity: 0;
+  animation-name: snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes snow-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.65;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(1.8rem, 22vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes die-shake {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  20% {
+    transform: rotate(-9deg) scale(1.05);
+  }
+  40% {
+    transform: rotate(7deg) scale(1.02);
+  }
+  60% {
+    transform: rotate(-5deg) scale(1.02);
+  }
+  80% {
+    transform: rotate(3deg) scale(1.01);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake {
+    animation: none;
+    opacity: 0.35;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
