@@ -22,6 +22,7 @@ export function useRoom() {
     setState(null)
     setStatus('idle')
     setPlayerId(null)
+    setError(null)
   }, [])
 
   const hostGame = useCallback((name: string) => {
