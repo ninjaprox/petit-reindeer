@@ -14,8 +14,9 @@ WebRTC.
 3. The host deals the board once two to four players are in.
 4. Roll a six to leave your stable, tap a reindeer to move it, and bring all four home.
 
-Drag the board to orbit it, pinch or scroll to zoom. The board always turns so the current
-player's stable is closest to them.
+The board starts with your stable nearest you. Drag to orbit, pinch or scroll to zoom.
+Gold tabs point to your legal moves. A reindeer that reaches the centre leaves a wrapped
+present in its original nest.
 
 ## Rules
 
@@ -36,7 +37,7 @@ The rules engine is framework-free TypeScript and is covered by Vitest.
 ```bash
 pnpm install
 pnpm dev      # random port each run, printed in the terminal
-pnpm test     # rules engine tests
+pnpm test     # rules, board models and motion
 pnpm build    # typecheck and production build
 pnpm lint     # oxlint
 ```

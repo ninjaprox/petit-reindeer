@@ -38,7 +38,7 @@ game. Most sessions are on a phone, one-handed, while chatting.
 ### F3. Match
 
 - Authoritative rules as described below.
-- Isometric 3D board, orbitable, automatically oriented to the current player.
+- Isometric 3D board, orbitable, initially oriented to the local player's stable.
 - Turn indicator, player list with reindeer home counts, die, roll button, contextual hint.
 - Winning dialog with rematch for the host.
 

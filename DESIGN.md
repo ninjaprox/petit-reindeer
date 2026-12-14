@@ -47,14 +47,16 @@ carry hierarchy before size does.
 ## The board
 
 - 15×15 grid, 56-cell ring, six-cell home lanes, central star.
-- Snowy tiles on a dark pine slab with a thin gold tray edge.
-- Team-coloured stables with four snow nests, gold safe squares.
-- Each home lane climbs as six stair blocks in the team colour, up to a raised star platform at the centre.
-- Reindeer built from primitives: warm brown body, cream antlers and muzzle, team scarf, red
-  nose. They hop between tiles and spread out when stacked.
-- Isometric orthographic camera; orbit and zoom; the current player's stable rotates to the
-  front.
-- Movable reindeer wear a pulsing gold ring.
+- A miniature winter village on a pine slab with a brass tray edge. Snow-capped timber
+  stables, fences and tiered firs frame four open nests in each team-painted courtyard.
+- Bevelled ivory track blocks, ring inlays on team entries and four-point inlays on the other
+  safe squares. Six rising team steps lead to a folded five-point brass star on dark pine.
+- Carved chestnut reindeer with forked antlers, red noses, cream muzzles, dark hooves and
+  broad team scarves folded over one shoulder. Warm side light, cool fill and soft contact
+  shadows bring out the facets. Stacks spread and shrink within the occupied cell.
+- Orthographic isometric camera with orbit and zoom. Your stable starts at the front.
+- Static, dark-edged gold tabs point down at legal local reindeer. Tabs face the camera and
+  fan out for teammates sharing a square. The keyboard move list remains available.
 
 ## Components
 
@@ -64,9 +66,14 @@ for quiet actions. Radii: 14 px controls, 20 px cards, 30 px paper panels.
 ## Motion
 
 - 150–250 ms for UI transitions, `cubic-bezier(0.23, 1, 0.32, 1)`.
-- Board rotation 450 ms ease-out; piece hops ~380 ms.
-- Snow drifts continuously, very low contrast.
-- Everything honours `prefers-reduced-motion`.
+- Local-seat orientation eases out over 450 ms. A stable exit takes one high bound (480 ms);
+  a run follows the track with lower rhythmic hops (280–680 ms) and a soft landing.
+- On impact a small puff of snow cues the captured reindeer's higher return (440 ms).
+  A finisher rises into a brief gold glint at the star, leaving a parcel in its nest
+  (700–920 ms total). Neither effect delays controls or the winning dialog.
+- Snow drifts continuously at low contrast. The village itself stays still between moves.
+- With `prefers-reduced-motion`, positions, gifts and orientation settle immediately, with
+  no automatic travel, effects or orbit inertia. Manual orbit and zoom remain available.
 
 ## Writing
 

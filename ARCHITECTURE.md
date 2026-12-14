@@ -73,15 +73,25 @@ times). Serialization is PeerJS's default binary channel (`reliable: true`).
 three.js with an `OrthographicCamera` for a true isometric read and `OrbitControls` for orbit
 and zoom. Board coordinates map `(x, y)` to world `(x - 7, 0, y - 7)`.
 
-- The board group rotates around Y so the `mySeat` stable faces the camera (450 ms ease).
-- Pieces are 16 reusable reindeer groups; state changes update target positions and animate
-  them along a randomised cubic Bézier arc whose duration grows with the distance. Stacked
-  pieces spread in a ring and shrink.
-- Movable reindeer get a pulsing gold ring. Picking uses a raycast against the pieces group,
-  and a click is only a click when the pointer moved less than 8 px, so orbiting never moves a
-  piece.
-- Rendering is capped at 2× device pixel ratio. The board chunk is lazy-loaded; three.js is
-  never part of the first paint.
+- `BoardScene` orients the local stable toward the starting camera (450 ms ease). Ordinary
+  turns do not undo manual orbit. The board and three.js load only through lazy `Board3D`.
+- `models.ts` bakes rigid vertex-coloured parts into shared faceted meshes. The board uses
+  one render pass, feathered contact footprints, no shadow maps and at most 2× pixel ratio.
+- Each `(seat, piece)` has a fixed nest, animal, parcel, shadow and selection tab. Layout uses
+  `seatPath`, `stableSpots` and absolute `cellKey` stacks, never an interpolated position.
+- `motion.ts` compares consecutive snapshots, not turn numbers or `lastMove` alone. Only a
+  witnessed legal move with matching source, destination and victim changes gets playback.
+  The actor follows ordered cells; captures return after impact. A finish hands over to a gift.
+  Stack offsets adjust without a leap. The elapsed-time loop never queues turns or sends intents.
+- New physical changes supersede playback. Initial, ambiguous, reset and replacement snapshots
+  snap into place. `Board3D` suspends motion on reconnect until a new snapshot arrives, not
+  merely until the transport connects. A fresh legal choice cannot be held up by travel.
+- The loop reads the system reduced-motion preference, settling motion and disabling damping
+  when enabled. Manual orbit, zoom, selection and the DOM keyboard controls remain available.
+- Picking resolves the nearest visible model or tab before checking local legality. A 22 px
+  radius fills gaps around pieces. A press must release on the same choice; movement over
+  8 CSS px, another pointer, wheel, cancellation or capture loss invalidates it. Cleanup
+  stops the frame, observers and controls and disposes shared GPU resources once.
 
 ### `src/screens`, `src/components`, `src/hooks`
 
@@ -105,4 +115,5 @@ match the board.
 
 `pnpm test` runs Vitest over the engine: board adjacency, path continuity, six-to-leave,
 extra turns, three-six forfeit, exact finish, captures, safe squares, and winning.
+Scene tests cover geometry construction, transition classification and waypoint sampling.
 The networking layer is exercised manually with two browser sessions.
