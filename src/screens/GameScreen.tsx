@@ -154,7 +154,7 @@ export function GameScreen({
         </ul>
 
         {moves.length > 0 && (
-          <div className="mb-2 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             {moves.map((move) => (
               <button
                 key={move.piece}
