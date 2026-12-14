@@ -1,0 +1,529 @@
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {
+  BASE_ORIGIN,
+  CENTER,
+  FINISH,
+  RING,
+  SAFE_RING_INDEX,
+  START_RING,
+  seatPath,
+  stableSpots,
+  type Cell,
+} from '@/game/board'
+import { STABLE, cellKey, legalMoves, type GameState } from '@/game/engine'
+import { PALETTE, TEAM_COLORS } from '@/game/theme'
+
+const BOARD_CENTER = 7
+
+function toWorld(cell: Cell): THREE.Vector3 {
+  return new THREE.Vector3(cell.x - BOARD_CENTER, 0, cell.y - BOARD_CENTER)
+}
+
+interface PieceView {
+  group: THREE.Group
+  ring: THREE.Mesh
+  seat: number
+  piece: number
+  from: THREE.Vector3
+  to: THREE.Vector3
+  progress: number
+  moving: boolean
+  scale: number
+  targetScale: number
+}
+
+interface StackItem {
+  seat: number
+  piece: number
+  base: THREE.Vector3
+}
+
+export class BoardScene {
+  private renderer: THREE.WebGLRenderer
+  private scene = new THREE.Scene()
+  private camera: THREE.OrthographicCamera
+  private controls: OrbitControls
+  private board = new THREE.Group()
+  private piecesGroup = new THREE.Group()
+  private pieces: PieceView[] = []
+  private raycaster = new THREE.Raycaster()
+  private pointer = new THREE.Vector2()
+  private onPiece: (piece: number) => void
+  private container: HTMLElement
+  private frame = 0
+  private rotationTarget = 0
+  private clock = new THREE.Clock()
+  private resizeObserver: ResizeObserver
+  private movable = new Set<number>()
+  private disposed = false
+  private pointerStart: { x: number; y: number } | null = null
+
+  constructor(container: HTMLElement, onPiece: (piece: number) => void) {
+    this.container = container
+    this.onPiece = onPiece
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.05
+    container.appendChild(this.renderer.domElement)
+    this.renderer.domElement.style.display = 'block'
+    this.renderer.domElement.style.width = '100%'
+    this.renderer.domElement.style.height = '100%'
+    this.renderer.domElement.style.touchAction = 'none'
+
+    this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 200)
+    const dir = new THREE.Vector3(1, 1.05, 1).normalize()
+    this.camera.position.copy(dir.multiplyScalar(50))
+    this.camera.lookAt(0, 0, 0)
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement)
+    this.controls.target.set(0, 0.2, 0)
+    this.controls.enablePan = false
+    this.controls.enableDamping = true
+    this.controls.dampingFactor = 0.08
+    this.controls.minPolarAngle = 0.45
+    this.controls.maxPolarAngle = 1.15
+    this.controls.minZoom = 0.75
+    this.controls.maxZoom = 2.6
+    this.controls.zoomSpeed = 0.7
+
+    this.scene.add(this.board)
+    this.board.add(this.piecesGroup)
+
+    this.buildLights()
+    this.buildBoard()
+    this.buildPieces()
+
+    this.renderer.domElement.addEventListener('pointerdown', this.handleDown)
+    this.renderer.domElement.addEventListener('pointerup', this.handleUp)
+    this.renderer.domElement.addEventListener('pointermove', this.handleMove)
+
+    this.resizeObserver = new ResizeObserver(() => this.resize())
+    this.resizeObserver.observe(container)
+    this.resize()
+    this.loop()
+  }
+
+  private buildLights() {
+    this.scene.add(new THREE.HemisphereLight(0xcfe4d6, 0x081712, 1.1))
+    const key = new THREE.DirectionalLight(0xfff1d6, 2.1)
+    key.position.set(9, 16, 7)
+    this.scene.add(key)
+    const rim = new THREE.DirectionalLight(0x9fc6d4, 0.7)
+    rim.position.set(-10, 8, -9)
+    this.scene.add(rim)
+  }
+
+  private snowMaterial = new THREE.MeshStandardMaterial({
+    color: PALETTE.snow,
+    roughness: 0.85,
+  })
+
+  private buildBoard() {
+    const base = new THREE.Mesh(
+      new RoundedBoxGeometry(15.9, 0.8, 15.9, 4, 0.3),
+      new THREE.MeshStandardMaterial({ color: PALETTE.pine, roughness: 0.85 }),
+    )
+    base.position.y = -0.4
+    this.board.add(base)
+
+    const tray = new THREE.Mesh(
+      new RoundedBoxGeometry(16.3, 0.22, 16.3, 4, 0.35),
+      new THREE.MeshStandardMaterial({ color: PALETTE.gold, roughness: 0.5, metalness: 0.15 }),
+    )
+    tray.position.y = -0.82
+    this.board.add(tray)
+
+    const felt = new THREE.Mesh(
+      new RoundedBoxGeometry(15.2, 0.14, 15.2, 3, 0.2),
+      new THREE.MeshStandardMaterial({ color: PALETTE.pineLight, roughness: 0.95 }),
+    )
+    felt.position.y = -0.02
+    this.board.add(felt)
+
+    const tileGeometry = new RoundedBoxGeometry(0.88, 0.12, 0.88, 2, 0.07)
+    const ringMaterial = this.snowMaterial
+    RING.forEach((cell, index) => {
+      const isStart = START_RING.includes(index)
+      const seat = START_RING.indexOf(index)
+      const material = isStart
+        ? new THREE.MeshStandardMaterial({ color: TEAM_COLORS[seat], roughness: 0.7 })
+        : ringMaterial
+      const tile = new THREE.Mesh(tileGeometry, material)
+      tile.position.copy(toWorld(cell)).setY(0.09)
+      this.board.add(tile)
+      if (SAFE_RING_INDEX.has(index) && !isStart) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.22, 0.035, 8, 24),
+          new THREE.MeshStandardMaterial({ color: PALETTE.gold, roughness: 0.4, metalness: 0.3 }),
+        )
+        ring.rotation.x = -Math.PI / 2
+        ring.position.copy(tile.position).setY(0.17)
+        this.board.add(ring)
+      }
+    })
+
+    for (let seat = 0; seat < 4; seat++) {
+      const lane = seatPath(seat).slice(-7, -1)
+      const material = new THREE.MeshStandardMaterial({
+        color: TEAM_COLORS[seat],
+        roughness: 0.75,
+      })
+      for (const cell of lane) {
+        const tile = new THREE.Mesh(tileGeometry, material)
+        tile.position.copy(toWorld(cell)).setY(0.08)
+        this.board.add(tile)
+      }
+      this.buildStable(seat)
+    }
+
+    this.buildCenter()
+  }
+
+  private buildStable(seat: number) {
+    const origin = BASE_ORIGIN[seat]
+    const center = toWorld({ x: origin.x + 3, y: origin.y + 3 })
+    const platform = new THREE.Mesh(
+      new RoundedBoxGeometry(5.7, 0.2, 5.7, 3, 0.5),
+      new THREE.MeshStandardMaterial({ color: TEAM_COLORS[seat], roughness: 0.8 }),
+    )
+    platform.position.copy(center).setY(0.11)
+    this.board.add(platform)
+
+    const inset = new THREE.Mesh(
+      new RoundedBoxGeometry(4.7, 0.12, 4.7, 3, 0.35),
+      new THREE.MeshStandardMaterial({ color: PALETTE.pine, roughness: 0.95 }),
+    )
+    inset.position.copy(center).setY(0.24)
+    this.board.add(inset)
+
+    for (const spot of stableSpots(seat)) {
+      const nest = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.58, 0.58, 0.1, 24),
+        this.snowMaterial,
+      )
+      nest.position.copy(toWorld(spot)).setY(0.32)
+      this.board.add(nest)
+    }
+  }
+
+  private buildCenter() {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.95, 0.16, 48), this.snowMaterial)
+    disc.position.copy(toWorld(CENTER)).setY(0.12)
+    this.board.add(disc)
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.55, 0.05, 10, 48),
+      new THREE.MeshStandardMaterial({ color: PALETTE.gold, roughness: 0.4, metalness: 0.3 }),
+    )
+    ring.rotation.x = -Math.PI / 2
+    ring.position.copy(toWorld(CENTER)).setY(0.21)
+    this.board.add(ring)
+
+    const shape = new THREE.Shape()
+    for (let i = 0; i < 10; i++) {
+      const radius = i % 2 === 0 ? 0.85 : 0.36
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5
+      const x = Math.cos(angle) * radius
+      const y = Math.sin(angle) * radius
+      if (i === 0) shape.moveTo(x, y)
+      else shape.lineTo(x, y)
+    }
+    shape.closePath()
+    const star = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(shape, {
+        depth: 0.08,
+        bevelEnabled: true,
+        bevelSize: 0.03,
+        bevelThickness: 0.03,
+        bevelSegments: 2,
+      }),
+      new THREE.MeshStandardMaterial({ color: PALETTE.gold, roughness: 0.35, metalness: 0.35 }),
+    )
+    star.rotation.x = -Math.PI / 2
+    star.position.copy(toWorld(CENTER)).setY(0.22)
+    this.board.add(star)
+  }
+
+  private buildPieces() {
+    for (let seat = 0; seat < 4; seat++) {
+      for (let piece = 0; piece < 4; piece++) {
+        const group = makeReindeer(TEAM_COLORS[seat])
+        group.userData = { seat, piece }
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.34, 0.045, 8, 28),
+          new THREE.MeshBasicMaterial({ color: PALETTE.gold, transparent: true, opacity: 0.9 }),
+        )
+        ring.rotation.x = -Math.PI / 2
+        ring.position.y = 0.03
+        ring.visible = false
+        group.add(ring)
+        group.position.copy(toWorld(stableSpots(seat)[piece])).setY(0.37)
+        this.piecesGroup.add(group)
+        this.pieces.push({
+          group,
+          ring,
+          seat,
+          piece,
+          from: group.position.clone(),
+          to: group.position.clone(),
+          progress: 1,
+          moving: false,
+          scale: 1.12,
+          targetScale: 1.12,
+        })
+      }
+    }
+  }
+
+  setState(state: GameState, mySeat: number | null) {
+    this.movable.clear()
+    if (mySeat !== null && state.current === mySeat && state.phase === 'move') {
+      for (const move of legalMoves(state)) this.movable.add(move.piece)
+    }
+
+    const stacks = new Map<string, StackItem[]>()
+    for (const view of this.pieces) view.group.visible = false
+    for (let seat = 0; seat < state.players.length; seat++) {
+      for (let piece = 0; piece < 4; piece++) {
+        const pos = state.players[seat].pieces[piece]
+        let key: string
+        let base: THREE.Vector3
+        if (pos === STABLE) {
+          key = `stable-${seat}-${piece}`
+          base = toWorld(stableSpots(seat)[piece])
+        } else if (pos === FINISH) {
+          key = `finish-${seat}`
+          const origin = BASE_ORIGIN[seat]
+          const direction = toWorld({ x: origin.x + 3, y: origin.y + 3 })
+            .setY(0)
+            .normalize()
+          base = toWorld(CENTER).add(direction.multiplyScalar(0.55))
+        } else {
+          key = cellKey(seat, pos)
+          base = toWorld(seatPath(seat)[pos])
+        }
+        const item = stacks.get(key) ?? []
+        item.push({ seat, piece, base })
+        stacks.set(key, item)
+      }
+    }
+
+    for (const items of stacks.values()) {
+      items.forEach((item, index) => {
+        const view = this.pieces.find((p) => p.seat === item.seat && p.piece === item.piece)
+        if (!view) return
+        view.group.visible = true
+        const target = item.base.clone().setY(0.36)
+        if (items.length > 1) {
+          const angle = (index / items.length) * Math.PI * 2
+          target.x += Math.cos(angle) * 0.17
+          target.z += Math.sin(angle) * 0.17
+        }
+        view.targetScale = items.length > 1 ? 0.85 : 1.12
+        if (!target.equals(view.to)) {
+          view.from = view.group.position.clone()
+          view.to = target
+          view.progress = 0
+          view.moving = true
+        }
+      })
+    }
+
+    const seat = mySeat ?? state.current
+    const origin = BASE_ORIGIN[seat]
+    const base = toWorld({ x: origin.x + 3, y: origin.y + 3 })
+    this.rotationTarget = Math.PI / 4 - Math.atan2(base.x, base.z)
+
+    for (const view of this.pieces) {
+      view.ring.visible = this.movable.has(view.piece) && view.seat === mySeat
+    }
+  }
+
+  private resize() {
+    const { clientWidth: width, clientHeight: height } = this.container
+    if (!width || !height) return
+    this.renderer.setSize(width, height, false)
+    const aspect = width / height
+    const span = 22.5
+    let viewWidth: number
+    let viewHeight: number
+    if (aspect >= 1) {
+      viewHeight = Math.max(15, span / aspect)
+      viewWidth = viewHeight * aspect
+    } else {
+      viewWidth = span
+      viewHeight = span / aspect
+    }
+    this.camera.left = -viewWidth / 2
+    this.camera.right = viewWidth / 2
+    this.camera.top = viewHeight / 2
+    this.camera.bottom = -viewHeight / 2
+    this.camera.updateProjectionMatrix()
+  }
+
+  private handleDown = (event: PointerEvent) => {
+    this.pointerStart = { x: event.clientX, y: event.clientY }
+  }
+
+  private handleMove = (event: PointerEvent) => {
+    const hit = this.pick(event)
+    this.renderer.domElement.style.cursor =
+      hit !== null && this.movable.has(hit) ? 'pointer' : 'grab'
+  }
+
+  private handleUp = (event: PointerEvent) => {
+    if (!this.pointerStart) return
+    const dx = event.clientX - this.pointerStart.x
+    const dy = event.clientY - this.pointerStart.y
+    this.pointerStart = null
+    if (Math.hypot(dx, dy) > 8) return
+    const hit = this.pick(event)
+    if (hit !== null && this.movable.has(hit)) this.onPiece(hit)
+  }
+
+  private pick(event: PointerEvent): number | null {
+    const rect = this.renderer.domElement.getBoundingClientRect()
+    this.pointer.set(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    )
+    this.raycaster.setFromCamera(this.pointer, this.camera)
+    const hits = this.raycaster.intersectObjects(this.piecesGroup.children, true)
+    for (const hit of hits) {
+      let object: THREE.Object3D | null = hit.object
+      while (object) {
+        if (object.userData && object.userData.seat !== undefined) {
+          return object.userData.piece as number
+        }
+        object = object.parent
+      }
+    }
+    return null
+  }
+
+  private loop = () => {
+    if (this.disposed) return
+    this.frame = requestAnimationFrame(this.loop)
+    const delta = Math.min(this.clock.getDelta(), 0.05)
+    this.controls.update()
+
+    const spin = shortestAngle(this.board.rotation.y, this.rotationTarget)
+    this.board.rotation.y += spin * Math.min(1, delta * 4.5)
+
+    for (const view of this.pieces) {
+      if (view.moving) {
+        view.progress = Math.min(1, view.progress + delta * 2.6)
+        const t = easeInOut(view.progress)
+        view.group.position.lerpVectors(view.from, view.to, t)
+        view.group.position.y += Math.sin(Math.PI * view.progress) * 0.45
+        if (view.progress >= 1) {
+          view.moving = false
+          view.group.position.copy(view.to)
+        }
+      }
+      view.scale += (view.targetScale - view.scale) * Math.min(1, delta * 8)
+      view.group.scale.setScalar(view.scale)
+      if (view.ring.visible) {
+        const pulse = 1 + Math.sin(this.clock.elapsedTime * 4) * 0.08
+        view.ring.scale.setScalar(pulse)
+      }
+    }
+
+    this.renderer.render(this.scene, this.camera)
+  }
+
+  dispose() {
+    this.disposed = true
+    cancelAnimationFrame(this.frame)
+    this.resizeObserver.disconnect()
+    this.renderer.domElement.removeEventListener('pointerdown', this.handleDown)
+    this.renderer.domElement.removeEventListener('pointerup', this.handleUp)
+    this.renderer.domElement.removeEventListener('pointermove', this.handleMove)
+    this.controls.dispose()
+    this.scene.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose()
+        const materials = Array.isArray(object.material) ? object.material : [object.material]
+        materials.forEach((material) => material.dispose())
+      }
+    })
+    this.renderer.dispose()
+    this.renderer.domElement.remove()
+  }
+}
+
+function makeReindeer(color: string): THREE.Group {
+  const group = new THREE.Group()
+  const fur = new THREE.MeshStandardMaterial({ color: 0x714a33, roughness: 0.85 })
+  const cream = new THREE.MeshStandardMaterial({ color: 0xf3ead6, roughness: 0.7 })
+  const team = new THREE.MeshStandardMaterial({ color, roughness: 0.6 })
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1e1512, roughness: 0.5 })
+  const red = new THREE.MeshStandardMaterial({
+    color: 0xd8433c,
+    roughness: 0.4,
+    emissive: 0x4a0f0c,
+  })
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 14), fur)
+  body.scale.set(1, 0.85, 1.25)
+  body.position.y = 0.27
+  group.add(body)
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), fur)
+  head.position.set(0, 0.49, 0.25)
+  group.add(head)
+
+  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), cream)
+  muzzle.position.set(0, 0.44, 0.37)
+  muzzle.scale.set(1, 0.8, 1)
+  group.add(muzzle)
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), red)
+  nose.position.set(0, 0.44, 0.45)
+  group.add(nose)
+
+  const eyeGeometry = new THREE.SphereGeometry(0.02, 8, 6)
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeometry, dark)
+    eye.position.set(side * 0.075, 0.52, 0.35)
+    group.add(eye)
+  }
+
+  const antler = new THREE.CylinderGeometry(0.018, 0.024, 0.2, 6)
+  for (const side of [-1, 1]) {
+    const horn = new THREE.Mesh(antler, cream)
+    horn.position.set(side * 0.07, 0.65, 0.24)
+    horn.rotation.z = side * -0.5
+    horn.rotation.x = -0.25
+    group.add(horn)
+  }
+
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.045, 8, 18), team)
+  scarf.rotation.x = Math.PI / 2
+  scarf.position.set(0, 0.4, 0.2)
+  group.add(scarf)
+
+  const legGeometry = new THREE.CylinderGeometry(0.032, 0.032, 0.2, 6)
+  for (const x of [-0.13, 0.13]) {
+    for (const z of [-0.14, 0.14]) {
+      const leg = new THREE.Mesh(legGeometry, fur)
+      leg.position.set(x, 0.1, z)
+      group.add(leg)
+    }
+  }
+  return group
+}
+
+function shortestAngle(from: number, to: number): number {
+  const delta = (to - from) % (Math.PI * 2)
+  if (delta > Math.PI) return delta - Math.PI * 2
+  if (delta < -Math.PI) return delta + Math.PI * 2
+  return delta
+}
+
+function easeInOut(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+}
