@@ -75,7 +75,8 @@ and zoom. Board coordinates map `(x, y)` to world `(x - 7, 0, y - 7)`.
 
 - The board group rotates around Y so the `mySeat` stable faces the camera (450 ms ease).
 - Pieces are 16 reusable reindeer groups; state changes update target positions and animate
-  them with a small hop. Stacked pieces spread in a ring and shrink.
+  them along a randomised cubic Bézier arc whose duration grows with the distance. Stacked
+  pieces spread in a ring and shrink.
 - Movable reindeer get a pulsing gold ring. Picking uses a raycast against the pieces group,
   and a click is only a click when the pointer moved less than 8 px, so orbiting never moves a
   piece.

@@ -35,12 +35,14 @@ interface PieceView {
   marker: THREE.Mesh
   seat: number
   piece: number
-  from: THREE.Vector3
   to: THREE.Vector3
   base: THREE.Vector3
   facing: number
   facingTarget: number
-  progress: number
+  landFacing: number
+  curve: THREE.CubicBezierCurve3 | null
+  duration: number
+  elapsed: number
   moving: boolean
   scale: number
   targetScale: number
@@ -303,12 +305,14 @@ export class BoardScene {
           marker,
           seat,
           piece,
-          from: group.position.clone(),
           to: group.position.clone(),
           base: home.clone(),
           facing,
           facingTarget: facing,
-          progress: 1,
+          landFacing: facing,
+          curve: null,
+          duration: 0,
+          elapsed: 0,
           moving: false,
           scale: 1.12,
           targetScale: 1.12,
@@ -387,6 +391,8 @@ export class BoardScene {
           view.flying = false
           view.group.position.copy(toWorld(stableSpots(seat)[piece])).setY(0.37)
           view.to.copy(view.group.position)
+          view.moving = false
+          view.curve = null
           view.scale = 1.12
           view.group.scale.setScalar(1.12)
           view.group.visible = false
@@ -433,15 +439,25 @@ export class BoardScene {
         const dx = item.base.x - view.base.x
         const dz = item.base.z - view.base.z
         if (dx * dx + dz * dz > 0.01) {
-          // Face where the reindeer goes next, not where it came from.
-          view.facingTarget = Math.atan2(item.next.x - item.base.x, item.next.z - item.base.z)
+          // Face where the reindeer goes next once it lands.
+          view.landFacing = Math.atan2(item.next.x - item.base.x, item.next.z - item.base.z)
           view.base.copy(item.base)
         }
         if (!target.equals(view.to)) {
-          view.from = view.group.position.clone()
           view.to = target
-          view.progress = 0
-          view.moving = true
+          if (animate) {
+            view.curve = flightCurve(view.group.position, target)
+            view.duration = THREE.MathUtils.clamp(
+              0.28 + view.group.position.distanceTo(target) * 0.06,
+              0.32,
+              0.85,
+            )
+            view.elapsed = 0
+            view.moving = true
+          } else {
+            view.group.position.copy(target)
+            view.moving = false
+          }
         }
       })
     }
@@ -542,14 +558,19 @@ export class BoardScene {
         }
         continue
       }
-      if (view.moving) {
-        view.progress = Math.min(1, view.progress + delta * 2.6)
-        const t = easeInOut(view.progress)
-        view.group.position.lerpVectors(view.from, view.to, t)
-        view.group.position.y += Math.sin(Math.PI * view.progress) * 0.45
-        if (view.progress >= 1) {
+      if (view.moving && view.curve) {
+        view.elapsed += delta
+        const t = Math.min(1, view.elapsed / view.duration)
+        const eased = easeInOut(t)
+        view.group.position.copy(view.curve.getPoint(eased))
+        const tangent = view.curve.getTangent(eased)
+        if (tangent.lengthSq() > 0.0001) {
+          view.facingTarget = Math.atan2(tangent.x, tangent.z)
+        }
+        if (t >= 1) {
           view.moving = false
           view.group.position.copy(view.to)
+          view.facingTarget = view.landFacing
         }
       }
       view.scale += (view.targetScale - view.scale) * Math.min(1, delta * 8)
@@ -683,6 +704,31 @@ function makeStarGeometry(outer: number, inner: number, depth: number): THREE.Ex
     bevelThickness: depth / 2,
     bevelSegments: 2,
   })
+}
+
+/** A swooping, slightly random flight path from one cell to another. */
+function flightCurve(from: THREE.Vector3, to: THREE.Vector3): THREE.CubicBezierCurve3 {
+  const distance = from.distanceTo(to)
+  const flat = to.clone().sub(from).setY(0)
+  if (flat.lengthSq() < 0.0001) flat.set(1, 0, 0)
+  flat.normalize()
+  const side = new THREE.Vector3(-flat.z, 0, flat.x)
+  const sway =
+    (0.5 + Math.random() * 0.9) *
+    (Math.random() < 0.5 ? -1 : 1) *
+    Math.min(1.8, 0.6 + distance * 0.22)
+  const lift = Math.min(1.5, 0.5 + distance * 0.2)
+  const a = from
+    .clone()
+    .lerp(to, 0.3)
+    .addScaledVector(side, sway)
+    .setY(from.y + lift)
+  const b = from
+    .clone()
+    .lerp(to, 0.72)
+    .addScaledVector(side, sway * 0.7)
+    .setY(to.y + lift * 0.85)
+  return new THREE.CubicBezierCurve3(from.clone(), a, b, to.clone())
 }
 
 function easeOutBounce(t: number): number {
