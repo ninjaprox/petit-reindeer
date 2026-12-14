@@ -34,7 +34,7 @@ no more complex.
 `engine.ts` is a pure state machine:
 
 ```ts
-GameState { players, current, dice, phase: 'roll' | 'move' | 'over', sixes, winner, lastMove, turn }
+GameState { players, current, dice, lastRoll, phase: 'roll' | 'move' | 'over', sixes, winner, lastMove, turn }
 applyRoll(state, value): GameState
 applyMove(state, piece): GameState
 legalMoves(state): Move[]
