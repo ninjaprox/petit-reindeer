@@ -1,12 +1,4 @@
-import {
-  FINISH,
-  RING,
-  SAFE_RING_INDEX,
-  TRACK_END,
-  ringIndexAt,
-  seatPath,
-  stableSpots,
-} from './board'
+import { FINISH, RING, SAFE_RING_INDEX, TRACK_END, ringIndexAt } from './board'
 
 export const PIECES_PER_PLAYER = 4
 export const MAX_PLAYERS = 4
@@ -34,6 +26,7 @@ export interface GameState {
   players: GamePlayer[]
   current: number
   dice: number | null
+  lastRoll: number | null
   phase: Phase
   sixes: number
   winner: number | null
@@ -63,6 +56,7 @@ export function createGame(seeds: PlayerSeed[]): GameState {
     })),
     current: 0,
     dice: null,
+    lastRoll: null,
     phase: 'roll',
     sixes: 0,
     winner: null,
@@ -107,7 +101,7 @@ export function applyRoll(state: GameState, value: number): GameState {
   if (state.phase !== 'roll' || state.winner !== null) return state
   const sixes = value === 6 ? state.sixes + 1 : 0
   if (sixes === 3) return nextTurn({ ...state, sixes })
-  const rolled = { ...state, dice: value, sixes, phase: 'move' as Phase }
+  const rolled = { ...state, dice: value, lastRoll: value, sixes, phase: 'move' as Phase }
   if (legalMoves(rolled).length === 0) return nextTurn(rolled)
   return rolled
 }
@@ -154,14 +148,6 @@ export function applyMove(state: GameState, piece: number): GameState {
 export function passTurn(state: GameState): GameState {
   if (state.phase === 'over') return state
   return nextTurn(state)
-}
-
-/** Cell on the 15x15 grid where a piece is drawn. */
-export function pieceCell(state: GameState, seat: number, piece: number) {
-  const pos = state.players[seat].pieces[piece]
-  if (pos === STABLE) return stableSpots(seat)[piece]
-  if (pos === FINISH) return { x: 7, y: 7 }
-  return seatPath(seat)[pos]
 }
 
 /** Absolute ring cell for a path position, for grouping stacks. */

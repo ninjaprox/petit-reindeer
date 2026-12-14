@@ -164,7 +164,10 @@ export function GameScreen({
         )}
 
         <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur">
-          <Die key={`${state.turn}-${state.dice}`} value={state.dice} />
+          <Die
+            key={`${state.turn}-${state.dice}-${state.lastRoll}`}
+            value={state.dice ?? state.lastRoll}
+          />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{title}</p>
             <p className="truncate text-xs text-snow/50">{hint}</p>
