@@ -448,9 +448,9 @@ export class BoardScene {
           if (animate) {
             view.curve = flightCurve(view.group.position, target)
             view.duration = THREE.MathUtils.clamp(
-              0.28 + view.group.position.distanceTo(target) * 0.06,
-              0.32,
-              0.85,
+              0.45 + view.group.position.distanceTo(target) * 0.11,
+              0.5,
+              1.5,
             )
             view.elapsed = 0
             view.moving = true
@@ -716,8 +716,8 @@ function flightCurve(from: THREE.Vector3, to: THREE.Vector3): THREE.CubicBezierC
   const sway =
     (0.5 + Math.random() * 0.9) *
     (Math.random() < 0.5 ? -1 : 1) *
-    Math.min(1.8, 0.6 + distance * 0.22)
-  const lift = Math.min(1.5, 0.5 + distance * 0.2)
+    Math.min(2.2, 0.7 + distance * 0.25)
+  const lift = Math.min(2.4, 0.75 + distance * 0.3)
   const a = from
     .clone()
     .lerp(to, 0.3)
