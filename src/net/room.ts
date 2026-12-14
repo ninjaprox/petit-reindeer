@@ -92,6 +92,7 @@ export class HostRoom {
       const message = raw as ClientMessage
       if (!message || typeof message !== 'object') return
       if (message.t === 'join') {
+        if (typeof message.name !== 'string' || typeof message.token !== 'string') return
         this.join(conn, message.name, message.token)
         return
       }
