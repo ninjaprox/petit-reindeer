@@ -3,7 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "license": "MIT",
+  "author": "Vinh Nguyen",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ninjaprox/petit-reindeer.git"
+  },
   "type": "module",
+  "engines": { "node": ">=20" },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
