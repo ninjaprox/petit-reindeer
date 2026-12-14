@@ -142,6 +142,28 @@ describe('captures', () => {
     expect(state.players[1].pieces[0]).toBe(-1)
   })
 
+  it('sends every stacked opponent home and keeps the turn', () => {
+    const ringIndex = 5
+    const target = pathPosOnRing(1, ringIndex)
+    let state = place(fresh(), 0, 0, pathPosOnRing(0, ringIndex) - 1)
+    state = place(state, 1, 0, target)
+    state = place(state, 1, 1, target)
+    state = applyRoll(state, 1)
+    state = applyMove(state, 0)
+    expect(state.players[1].pieces.slice(0, 2)).toEqual([-1, -1])
+    expect(state.current).toBe(0)
+    expect(state.lastMove?.captured).toBe(2)
+  })
+
+  it('never captures its own reindeer', () => {
+    const ringIndex = 5
+    let state = place(fresh(), 0, 0, pathPosOnRing(0, ringIndex) - 1)
+    state = place(state, 0, 1, pathPosOnRing(0, ringIndex))
+    state = applyRoll(state, 1)
+    state = applyMove(state, 0)
+    expect(state.players[0].pieces[1]).toBe(pathPosOnRing(0, ringIndex))
+  })
+
   it('does not capture on a safe cell', () => {
     const ringIndex = 8
     const target = pathPosOnRing(1, ringIndex)
