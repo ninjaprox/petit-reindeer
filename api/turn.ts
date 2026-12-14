@@ -7,6 +7,7 @@ const TTL_SECONDS = 7200
 const CACHE_MS = 60 * 60 * 1000
 const LIMIT = 5
 const WINDOW_MS = 60_000
+const MAX_CLIENTS = 1000
 
 let cached: { body: string; expires: number } | null = null
 
@@ -17,8 +18,13 @@ const hits = new Map<string, { count: number; reset: number }>()
  * shortcut: in-memory and per instance, move to Vercel Firewall or KV for a global limit.
  */
 export function rateLimited(key: string, now = Date.now()): number {
-  if (hits.size > 1000) {
+  if (hits.size > MAX_CLIENTS) {
     for (const [k, v] of hits) if (v.reset <= now) hits.delete(k)
+    // Still over the cap: drop the oldest windows so memory stays bounded.
+    for (const k of hits.keys()) {
+      if (hits.size <= MAX_CLIENTS) break
+      hits.delete(k)
+    }
   }
   const entry = hits.get(key)
   if (!entry || entry.reset <= now) {

@@ -23,4 +23,13 @@ describe('turn endpoint rate limit', () => {
     expect(rateLimited(a, 3_000_001)).toBeGreaterThan(0)
     expect(rateLimited(b, 3_000_001)).toBe(0)
   })
+
+  it('evicts the oldest window when the map is full', () => {
+    const now = 4_000_000
+    const key = `client-${crypto.randomUUID()}`
+    for (let i = 0; i < 5; i++) rateLimited(key, now)
+    expect(rateLimited(key, now)).toBeGreaterThan(0)
+    for (let i = 0; i < 20_000; i++) rateLimited(`flood-${i}-${crypto.randomUUID()}`, now)
+    expect(rateLimited(key, now)).toBe(0)
+  })
 })
