@@ -1,6 +1,7 @@
 import { Snowfall } from '@/components/Snowfall'
 import { Spinner } from '@/components/ui/spinner'
 import { useRoom } from '@/hooks/useRoom'
+import { roomCodeFromLocation } from '@/lib/roomLink'
 import { GameScreen } from '@/screens/GameScreen'
 import { HomeScreen } from '@/screens/HomeScreen'
 import { LobbyScreen } from '@/screens/LobbyScreen'
@@ -8,7 +9,7 @@ import { LobbyScreen } from '@/screens/LobbyScreen'
 export default function App() {
   const room = useRoom()
   const isHost = room.role === 'host'
-  const initialCode = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? ''
+  const initialCode = roomCodeFromLocation()
 
   let screen
   if (!room.role) {

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { ReindeerMark } from '@/components/ReindeerMark'
 import { TEAM_COLORS, TEAM_NAMES } from '@/game/theme'
 import { cn } from '@/lib/utils'
+import { inviteLink } from '@/lib/roomLink'
 import { MAX_PLAYERS, type ConnectionStatus, type LobbyState } from '@/net/protocol'
 
 interface LobbyScreenProps {
@@ -26,7 +27,7 @@ export function LobbyScreen({
   onLeave,
 }: LobbyScreenProps) {
   const [copied, setCopied] = useState<'code' | 'link' | null>(null)
-  const inviteLink = `${location.origin}${location.pathname}?room=${lobby.code}`
+  const shareLink = inviteLink(lobby.code)
   const connected = lobby.players.filter((player) => player.connected).length
 
   const copy = async (value: string, kind: 'code' | 'link') => {
@@ -70,7 +71,7 @@ export function LobbyScreen({
         </div>
         <button
           type="button"
-          onClick={() => copy(inviteLink, 'link')}
+          onClick={() => copy(shareLink, 'link')}
           className="mt-2 text-left text-xs text-paper-muted underline decoration-paper-line underline-offset-4 hover:text-paper-ink"
         >
           {copied === 'link' ? 'Invite link copied' : 'Copy invite link'}

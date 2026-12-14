@@ -23,7 +23,8 @@ game. Most sessions are on a phone, one-handed, while chatting.
 
 - Name field, remembered between visits.
 - Create a room.
-- Join a room with a five-character code, pre-filled from an invite link `?room=CODE`.
+- Join a room with a five-character code, pre-filled from an invite link `/join/CODE`
+  (legacy `?room=CODE` links still work).
 - Short "How to play" dialog.
 - Acceptance: creating a room shows a lobby with a code; invalid codes show a clear error.
 

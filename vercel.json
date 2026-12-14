@@ -3,8 +3,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/",
-      "has": [{ "type": "query", "key": "room" }],
+      "source": "/join/:code",
       "destination": "/invite.html"
     }
   ]
