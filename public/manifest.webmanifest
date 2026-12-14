@@ -1,0 +1,12 @@
+{
+  "name": "Petit Renne",
+  "short_name": "Petit Renne",
+  "description": "A cosy Christmas reindeer race for two to four players.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0C221C",
+  "theme_color": "#0C221C",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

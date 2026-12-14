@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://petit-reindeer.vercel.app/sitemap.xml
