@@ -1,5 +1,7 @@
 # Petit Renne
 
+![Petit Renne](./public/og-cover.png)
+
 A cosy Christmas reindeer race for two to four players, played together over the web.
 
 Petit Renne is a Ludo-style board game: each player leads four reindeer out of their stable,
