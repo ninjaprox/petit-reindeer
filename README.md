@@ -69,6 +69,10 @@ credentials so connections survive strict NATs. Set `TURN_KEY_ID` and
 the endpoint answers 503 and peers fall back to STUN. It is a Vercel Function, so use
 `vercel dev` rather than `pnpm dev` when testing TURN locally.
 
+The canonical URLs in `index.html`, `invite.html`, `public/robots.txt` and `public/sitemap.xml`
+point at https://petit-reindeer.vercel.app. Replace that origin with yours when you deploy a
+fork.
+
 See [PRD.md](./PRD.md) for the product definition, [ARCHITECTURE.md](./ARCHITECTURE.md) for the
 technical design, [DESIGN.md](./DESIGN.md) for the visual language, and [AGENTS.md](./AGENTS.md)
 for working conventions.
