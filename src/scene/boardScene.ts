@@ -20,7 +20,6 @@ const BOARD_CENTER = 7
 const STEP_BASE = 0.2
 const STEP_RISE = 0.06
 const STAGE_TOP = 0.56
-const FINISH_Y = STAGE_TOP
 
 /** Top of the i-th home-lane stair block (i = 0 nearest the ring). */
 function stepTop(index: number): number {
@@ -45,6 +44,20 @@ interface PieceView {
   moving: boolean
   scale: number
   targetScale: number
+  finished: boolean
+  flying: boolean
+  flightT: number
+  flightFrom: THREE.Vector3
+}
+
+interface GiftView {
+  group: THREE.Group
+  seat: number
+  piece: number
+  baseY: number
+  shown: boolean
+  delay: number
+  t: number
 }
 
 interface StackItem {
@@ -64,6 +77,8 @@ export class BoardScene {
   private board = new THREE.Group()
   private piecesGroup = new THREE.Group()
   private pieces: PieceView[] = []
+  private gifts: GiftView[] = []
+  private initialized = false
   private raycaster = new THREE.Raycaster()
   private pointer = new THREE.Vector2()
   private onPiece: (piece: number) => void
@@ -297,8 +312,42 @@ export class BoardScene {
           moving: false,
           scale: 1.12,
           targetScale: 1.12,
+          finished: false,
+          flying: false,
+          flightT: 0,
+          flightFrom: new THREE.Vector3(),
         })
       }
+    }
+    this.buildGifts()
+  }
+
+  private buildGifts() {
+    for (let seat = 0; seat < 4; seat++) {
+      const team = new THREE.MeshStandardMaterial({ color: TEAM_COLORS[seat], roughness: 0.6 })
+      const ribbon = new THREE.MeshStandardMaterial({
+        color: PALETTE.gold,
+        roughness: 0.35,
+        metalness: 0.3,
+      })
+      stableSpots(seat).forEach((spot, piece) => {
+        const group = new THREE.Group()
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.26), team)
+        group.add(box)
+        const bandA = new THREE.Mesh(new THREE.BoxGeometry(0.275, 0.23, 0.055), ribbon)
+        group.add(bandA)
+        const bandB = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.23, 0.275), ribbon)
+        group.add(bandB)
+        const bow = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.02, 6, 12), ribbon)
+        bow.position.y = 0.13
+        bow.rotation.x = Math.PI / 2
+        group.add(bow)
+        const baseY = 0.48
+        group.position.copy(toWorld(spot)).setY(baseY)
+        group.visible = false
+        this.board.add(group)
+        this.gifts.push({ group, seat, piece, baseY, shown: false, delay: 0, t: 0 })
+      })
     }
   }
 
@@ -308,11 +357,44 @@ export class BoardScene {
       for (const move of legalMoves(state)) this.movable.add(move.piece)
     }
 
+    const animate = this.initialized
+    this.initialized = true
     const stacks = new Map<string, StackItem[]>()
-    for (const view of this.pieces) view.group.visible = false
+    for (const view of this.pieces) if (!view.flying) view.group.visible = false
     for (let seat = 0; seat < state.players.length; seat++) {
       for (let piece = 0; piece < 4; piece++) {
         const pos = state.players[seat].pieces[piece]
+        const view = this.pieces.find((p) => p.seat === seat && p.piece === piece)
+        const gift = this.gifts.find((g) => g.seat === seat && g.piece === piece)
+        if (pos === FINISH && view && gift) {
+          if (!view.finished) {
+            view.finished = true
+            gift.shown = true
+            gift.t = 0
+            gift.delay = animate ? 0.45 : 0
+            if (animate) {
+              view.flying = true
+              view.flightT = 0
+              view.flightFrom.copy(view.group.position)
+              view.group.visible = true
+            }
+          }
+          continue
+        }
+        if (view?.finished) {
+          // Back to the stable (rematch): snap home, no cross-board flight.
+          view.finished = false
+          view.flying = false
+          view.group.position.copy(toWorld(stableSpots(seat)[piece])).setY(0.37)
+          view.to.copy(view.group.position)
+          view.scale = 1.12
+          view.group.scale.setScalar(1.12)
+          view.group.visible = false
+        }
+        if (gift) {
+          gift.shown = false
+          gift.group.visible = false
+        }
         let key: string
         let base: THREE.Vector3
         let next: THREE.Vector3
@@ -323,18 +405,6 @@ export class BoardScene {
           base = toWorld(stableSpots(seat)[piece])
           next = toWorld(seatPath(seat)[0])
           y = 0.37
-        } else if (pos === FINISH) {
-          key = `finish-${seat}`
-          const origin = BASE_ORIGIN[seat]
-          next = toWorld(CENTER)
-          base = toWorld(CENTER).add(
-            toWorld({ x: origin.x + 3, y: origin.y + 3 })
-              .setY(0)
-              .normalize()
-              .multiplyScalar(0.42),
-          )
-          y = FINISH_Y
-          scale = 0.55
         } else {
           key = cellKey(seat, pos)
           base = toWorld(seatPath(seat)[pos])
@@ -457,7 +527,21 @@ export class BoardScene {
     const spin = shortestAngle(this.board.rotation.y, this.rotationTarget)
     this.board.rotation.y += spin * Math.min(1, delta * 4.5)
 
+    const stage = toWorld(CENTER).setY(STAGE_TOP + 0.35)
     for (const view of this.pieces) {
+      if (view.flying) {
+        view.flightT = Math.min(1, view.flightT + delta * 1.05)
+        const t = view.flightT
+        view.group.position.lerpVectors(view.flightFrom, stage, easeInOut(t))
+        view.group.position.y += Math.sin(Math.PI * t) * 0.9
+        view.group.rotation.y += delta * 9
+        view.group.scale.setScalar(1.12 * (1 - t * 0.88))
+        if (t >= 1) {
+          view.flying = false
+          view.group.visible = false
+        }
+        continue
+      }
       if (view.moving) {
         view.progress = Math.min(1, view.progress + delta * 2.6)
         const t = easeInOut(view.progress)
@@ -479,6 +563,21 @@ export class BoardScene {
         view.marker.rotation.z = time * 0.8
         view.marker.scale.setScalar(1 + Math.sin(time * 4) * 0.08)
       }
+    }
+
+    for (const gift of this.gifts) {
+      if (!gift.shown) continue
+      gift.group.visible = true
+      if (gift.delay > 0) {
+        gift.delay -= delta
+        gift.group.position.y = gift.baseY + 1.4
+        continue
+      }
+      gift.t = Math.min(1, gift.t + delta * 2.2)
+      const drop = easeOutBounce(gift.t)
+      gift.group.position.y = gift.baseY + (1 - drop) * 1.4
+      gift.group.scale.setScalar(0.7 + 0.3 * Math.min(1, gift.t * 3))
+      gift.group.rotation.y = (1 - gift.t) * Math.PI
     }
 
     this.renderer.render(this.scene, this.camera)
@@ -584,6 +683,15 @@ function makeStarGeometry(outer: number, inner: number, depth: number): THREE.Ex
     bevelThickness: depth / 2,
     bevelSegments: 2,
   })
+}
+
+function easeOutBounce(t: number): number {
+  const n1 = 7.5625
+  const d1 = 2.75
+  if (t < 1 / d1) return n1 * t * t
+  if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75
+  if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375
+  return n1 * (t -= 2.625 / d1) * t + 0.984375
 }
 
 function shortestAngle(from: number, to: number): number {
