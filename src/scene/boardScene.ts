@@ -6,6 +6,7 @@ import {
   CENTER,
   FINISH,
   RING,
+  RING_STEPS,
   SAFE_RING_INDEX,
   START_RING,
   seatPath,
@@ -16,6 +17,15 @@ import { STABLE, cellKey, legalMoves, type GameState } from '@/game/engine'
 import { PALETTE, TEAM_COLORS } from '@/game/theme'
 
 const BOARD_CENTER = 7
+const STEP_BASE = 0.2
+const STEP_RISE = 0.06
+const STAGE_TOP = 0.56
+const FINISH_Y = STAGE_TOP
+
+/** Top of the i-th home-lane stair block (i = 0 nearest the ring). */
+function stepTop(index: number): number {
+  return STEP_BASE + index * STEP_RISE
+}
 
 function toWorld(cell: Cell): THREE.Vector3 {
   return new THREE.Vector3(cell.x - BOARD_CENTER, 0, cell.y - BOARD_CENTER)
@@ -177,11 +187,13 @@ export class BoardScene {
         color: TEAM_COLORS[seat],
         roughness: 0.75,
       })
-      for (const cell of lane) {
-        const tile = new THREE.Mesh(tileGeometry, material)
-        tile.position.copy(toWorld(cell)).setY(0.08)
-        this.board.add(tile)
-      }
+      lane.forEach((cell, index) => {
+        const top = stepTop(index)
+        const height = top - 0.05
+        const step = new THREE.Mesh(new RoundedBoxGeometry(0.88, height, 0.88, 2, 0.05), material)
+        step.position.copy(toWorld(cell)).setY(0.05 + height / 2)
+        this.board.add(step)
+      })
       this.buildStable(seat)
     }
 
@@ -224,49 +236,26 @@ export class BoardScene {
       metalness: 0.35,
     })
 
-    // Three snow tiers, small enough to leave the ring corners visible.
-    const tiers = [
-      { radius: 0.7, height: 0.12, y: 0.15 },
-      { radius: 0.5, height: 0.12, y: 0.27 },
-      { radius: 0.32, height: 0.1, y: 0.39 },
-    ]
-    for (const tier of tiers) {
-      const mesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(tier.radius, tier.radius, tier.height, 36),
-        stone,
-      )
-      mesh.position.copy(center).setY(tier.y + tier.height / 2)
-      this.board.add(mesh)
-    }
+    // Central platform, sized to clear the four ring corner cells.
+    const platform = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.6, 0.6, STAGE_TOP - 0.15, 36),
+      stone,
+    )
+    platform.position.copy(center).setY(0.15 + (STAGE_TOP - 0.15) / 2)
+    this.board.add(platform)
 
-    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.022, 8, 40), gold)
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.022, 8, 40), gold)
     trim.rotation.x = -Math.PI / 2
-    trim.position.copy(center).setY(0.27)
+    trim.position.copy(center).setY(STAGE_TOP)
     this.board.add(trim)
 
-    // Stairs from each home lane up to the first tier.
-    const directions: [number, number][] = [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]
-    for (const [dx, dz] of directions) {
-      for (let step = 0; step < 2; step++) {
-        const distance = 0.92 - step * 0.16
-        const height = 0.05 + step * 0.05
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(dx ? 0.22 : 0.46, height, dz ? 0.22 : 0.46),
-          stone,
-        )
-        mesh.position.set(center.x + dx * distance, 0.15 + height / 2, center.z + dz * distance)
-        this.board.add(mesh)
-      }
-    }
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 28), stone)
+    plinth.position.copy(center).setY(STAGE_TOP + 0.03)
+    this.board.add(plinth)
 
-    const star = new THREE.Mesh(makeStarGeometry(0.36, 0.16, 0.06), gold)
+    const star = new THREE.Mesh(makeStarGeometry(0.34, 0.15, 0.06), gold)
     star.rotation.x = -Math.PI / 2
-    star.position.copy(center).setY(0.49)
+    star.position.copy(center).setY(STAGE_TOP + 0.06)
     this.board.add(star)
   }
 
@@ -342,14 +331,16 @@ export class BoardScene {
             toWorld({ x: origin.x + 3, y: origin.y + 3 })
               .setY(0)
               .normalize()
-              .multiplyScalar(0.52),
+              .multiplyScalar(0.42),
           )
-          y = 0.27
-          scale = 0.72
+          y = FINISH_Y
+          scale = 0.55
         } else {
           key = cellKey(seat, pos)
           base = toWorld(seatPath(seat)[pos])
           next = toWorld(seatPath(seat)[pos + 1])
+          const lane = pos - RING_STEPS
+          if (lane >= 0) y = stepTop(lane) + 0.01
         }
         const item = stacks.get(key) ?? []
         item.push({ seat, piece, base, next, y, scale })

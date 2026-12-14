@@ -48,7 +48,8 @@ carry hierarchy before size does.
 
 - 15×15 grid, 56-cell ring, six-cell home lanes, central star.
 - Snowy tiles on a dark pine slab with a thin gold tray edge.
-- Team-coloured stables with four snow nests, team home lanes, gold safe squares.
+- Team-coloured stables with four snow nests, gold safe squares.
+- Each home lane climbs as six stair blocks in the team colour, up to a raised star platform at the centre.
 - Reindeer built from primitives: warm brown body, cream antlers and muzzle, team scarf, red
   nose. They hop between tiles and spread out when stacked.
 - Isometric orthographic camera; orbit and zoom; the current player's stable rotates to the
