@@ -41,6 +41,7 @@ interface StackItem {
   seat: number
   piece: number
   base: THREE.Vector3
+  next: THREE.Vector3
 }
 
 export class BoardScene {
@@ -265,7 +266,8 @@ export class BoardScene {
         group.add(ring)
         const home = toWorld(stableSpots(seat)[piece])
         group.position.copy(home).setY(0.37)
-        const facing = Math.atan2(-home.x, -home.z)
+        const entry = toWorld(seatPath(seat)[0])
+        const facing = Math.atan2(entry.x - home.x, entry.z - home.z)
         group.rotation.y = facing
         this.piecesGroup.add(group)
         this.pieces.push({
@@ -300,22 +302,23 @@ export class BoardScene {
         const pos = state.players[seat].pieces[piece]
         let key: string
         let base: THREE.Vector3
+        let next: THREE.Vector3
         if (pos === STABLE) {
           key = `stable-${seat}-${piece}`
           base = toWorld(stableSpots(seat)[piece])
+          next = toWorld(seatPath(seat)[0])
         } else if (pos === FINISH) {
           key = `finish-${seat}`
           const origin = BASE_ORIGIN[seat]
-          const direction = toWorld({ x: origin.x + 3, y: origin.y + 3 })
-            .setY(0)
-            .normalize()
-          base = toWorld(CENTER).add(direction.multiplyScalar(0.55))
+          next = toWorld({ x: origin.x + 3, y: origin.y + 3 })
+          base = toWorld(CENTER).add(next.clone().setY(0).normalize().multiplyScalar(0.55))
         } else {
           key = cellKey(seat, pos)
           base = toWorld(seatPath(seat)[pos])
+          next = toWorld(seatPath(seat)[pos + 1])
         }
         const item = stacks.get(key) ?? []
-        item.push({ seat, piece, base })
+        item.push({ seat, piece, base, next })
         stacks.set(key, item)
       }
     }
@@ -335,7 +338,8 @@ export class BoardScene {
         const dx = item.base.x - view.base.x
         const dz = item.base.z - view.base.z
         if (dx * dx + dz * dz > 0.01) {
-          view.facingTarget = Math.atan2(dx, dz)
+          // Face where the reindeer goes next, not where it came from.
+          view.facingTarget = Math.atan2(item.next.x - item.base.x, item.next.z - item.base.z)
           view.base.copy(item.base)
         }
         if (!target.equals(view.to)) {
