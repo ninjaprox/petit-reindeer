@@ -12,7 +12,7 @@ let cached: { body: string; expires: number } | null = null
  */
 export default async function handler(_req: IncomingMessage, res: ServerResponse) {
   res.setHeader('content-type', 'application/json')
-  res.setHeader('cache-control', 'public, max-age=300')
+  res.setHeader('cache-control', 'no-store')
 
   const keyId = process.env.TURN_KEY_ID
   const token = process.env.TURN_KEY_API_TOKEN
@@ -37,6 +37,7 @@ export default async function handler(_req: IncomingMessage, res: ServerResponse
     if (!upstream.ok) throw new Error(`Cloudflare TURN responded ${upstream.status}`)
     const body = await upstream.text()
     cached = { body, expires: Date.now() + CACHE_MS }
+    res.setHeader('cache-control', 'public, max-age=300')
     res.statusCode = 200
     res.end(body)
   } catch (error) {
