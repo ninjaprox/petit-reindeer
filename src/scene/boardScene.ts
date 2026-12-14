@@ -42,6 +42,8 @@ interface StackItem {
   piece: number
   base: THREE.Vector3
   next: THREE.Vector3
+  y: number
+  scale: number
 }
 
 export class BoardScene {
@@ -214,40 +216,57 @@ export class BoardScene {
   }
 
   private buildCenter() {
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.95, 0.16, 48), this.snowMaterial)
-    disc.position.copy(toWorld(CENTER)).setY(0.12)
-    this.board.add(disc)
+    const center = toWorld(CENTER)
+    const stone = new THREE.MeshStandardMaterial({ color: PALETTE.snow, roughness: 0.85 })
+    const gold = new THREE.MeshStandardMaterial({
+      color: PALETTE.gold,
+      roughness: 0.35,
+      metalness: 0.35,
+    })
 
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.55, 0.05, 10, 48),
-      new THREE.MeshStandardMaterial({ color: PALETTE.gold, roughness: 0.4, metalness: 0.3 }),
-    )
-    ring.rotation.x = -Math.PI / 2
-    ring.position.copy(toWorld(CENTER)).setY(0.21)
-    this.board.add(ring)
-
-    const shape = new THREE.Shape()
-    for (let i = 0; i < 10; i++) {
-      const radius = i % 2 === 0 ? 0.85 : 0.36
-      const angle = -Math.PI / 2 + (i * Math.PI) / 5
-      const x = Math.cos(angle) * radius
-      const y = Math.sin(angle) * radius
-      if (i === 0) shape.moveTo(x, y)
-      else shape.lineTo(x, y)
+    // Three snow tiers, small enough to leave the ring corners visible.
+    const tiers = [
+      { radius: 0.7, height: 0.12, y: 0.15 },
+      { radius: 0.5, height: 0.12, y: 0.27 },
+      { radius: 0.32, height: 0.1, y: 0.39 },
+    ]
+    for (const tier of tiers) {
+      const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(tier.radius, tier.radius, tier.height, 36),
+        stone,
+      )
+      mesh.position.copy(center).setY(tier.y + tier.height / 2)
+      this.board.add(mesh)
     }
-    shape.closePath()
-    const star = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, {
-        depth: 0.08,
-        bevelEnabled: true,
-        bevelSize: 0.03,
-        bevelThickness: 0.03,
-        bevelSegments: 2,
-      }),
-      new THREE.MeshStandardMaterial({ color: PALETTE.gold, roughness: 0.35, metalness: 0.35 }),
-    )
+
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.022, 8, 40), gold)
+    trim.rotation.x = -Math.PI / 2
+    trim.position.copy(center).setY(0.27)
+    this.board.add(trim)
+
+    // Stairs from each home lane up to the first tier.
+    const directions: [number, number][] = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]
+    for (const [dx, dz] of directions) {
+      for (let step = 0; step < 2; step++) {
+        const distance = 0.92 - step * 0.16
+        const height = 0.05 + step * 0.05
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(dx ? 0.22 : 0.46, height, dz ? 0.22 : 0.46),
+          stone,
+        )
+        mesh.position.set(center.x + dx * distance, 0.15 + height / 2, center.z + dz * distance)
+        this.board.add(mesh)
+      }
+    }
+
+    const star = new THREE.Mesh(makeStarGeometry(0.36, 0.16, 0.06), gold)
     star.rotation.x = -Math.PI / 2
-    star.position.copy(toWorld(CENTER)).setY(0.22)
+    star.position.copy(center).setY(0.49)
     this.board.add(star)
   }
 
@@ -308,22 +327,32 @@ export class BoardScene {
         let key: string
         let base: THREE.Vector3
         let next: THREE.Vector3
+        let y = 0.16
+        let scale = 1.12
         if (pos === STABLE) {
           key = `stable-${seat}-${piece}`
           base = toWorld(stableSpots(seat)[piece])
           next = toWorld(seatPath(seat)[0])
+          y = 0.37
         } else if (pos === FINISH) {
           key = `finish-${seat}`
           const origin = BASE_ORIGIN[seat]
-          next = toWorld({ x: origin.x + 3, y: origin.y + 3 })
-          base = toWorld(CENTER).add(next.clone().setY(0).normalize().multiplyScalar(0.55))
+          next = toWorld(CENTER)
+          base = toWorld(CENTER).add(
+            toWorld({ x: origin.x + 3, y: origin.y + 3 })
+              .setY(0)
+              .normalize()
+              .multiplyScalar(0.52),
+          )
+          y = 0.27
+          scale = 0.72
         } else {
           key = cellKey(seat, pos)
           base = toWorld(seatPath(seat)[pos])
           next = toWorld(seatPath(seat)[pos + 1])
         }
         const item = stacks.get(key) ?? []
-        item.push({ seat, piece, base, next })
+        item.push({ seat, piece, base, next, y, scale })
         stacks.set(key, item)
       }
     }
@@ -333,13 +362,13 @@ export class BoardScene {
         const view = this.pieces.find((p) => p.seat === item.seat && p.piece === item.piece)
         if (!view) return
         view.group.visible = true
-        const target = item.base.clone().setY(0.36)
+        const target = item.base.clone().setY(item.y)
         if (items.length > 1) {
           const angle = (index / items.length) * Math.PI * 2
           target.x += Math.cos(angle) * 0.17
           target.z += Math.sin(angle) * 0.17
         }
-        view.targetScale = items.length > 1 ? 0.85 : 1.12
+        view.targetScale = item.scale * (items.length > 1 ? 0.8 : 1)
         const dx = item.base.x - view.base.x
         const dz = item.base.z - view.base.z
         if (dx * dx + dz * dz > 0.01) {
