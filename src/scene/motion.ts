@@ -76,18 +76,12 @@ export function sample(t: Timing, elapsed: number, steps: number, variation = 0)
   const prepare = progress(elapsed, t.prep)
   const settle = progress(elapsed - t.impact, t.duration - t.impact)
   const gather = t.kind === 'finish' ? progress(elapsed - t.impact, 180) : 0
-  const height =
-    t.kind === 'exit'
-      ? 0.86
-      : t.kind === 'return'
-        ? 1.1 + 0.1 * variation
-        : t.kind === 'finish' && index === steps - 1
-          ? 0.52
-          : steps === 1
-            ? 0.3
-            : index === steps - 1
-              ? 0.25
-              : 0.19
+  const last = index === steps - 1
+  let height = last ? 0.25 : 0.19
+  if (t.kind === 'return') height = 1.1 + 0.1 * variation
+  else if (t.kind === 'exit') height = 0.86
+  else if (t.kind === 'finish' && last) height = 0.52
+  else if (steps === 1) height = 0.3
   const pitch = t.kind === 'return' ? -0.34 : 0.16
   return {
     index,

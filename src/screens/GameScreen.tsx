@@ -101,7 +101,12 @@ export function GameScreen({
 
       <div className="relative min-h-0 flex-1">
         <Suspense fallback={<div className="h-full w-full" />}>
-          <Board3D state={state} mySeat={mySeat} onMove={onMove} />
+          <Board3D
+            state={state}
+            mySeat={mySeat}
+            onMove={onMove}
+            reconnecting={status === 'reconnecting'}
+          />
         </Suspense>
         {status === 'reconnecting' && (
           <div className="absolute inset-x-4 top-3 rounded-full bg-cranberry/90 px-4 py-2 text-center text-xs font-medium text-white">

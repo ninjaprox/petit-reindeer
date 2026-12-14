@@ -4,11 +4,12 @@ import { BoardScene } from '@/scene/boardScene'
 
 interface Board3DProps {
   state: GameState
+  reconnecting: boolean
   mySeat: number | null
   onMove: (piece: number) => void
 }
 
-export function Board3D({ state, mySeat, onMove }: Board3DProps) {
+export function Board3D({ state, mySeat, onMove, reconnecting }: Board3DProps) {
   const container = useRef<HTMLDivElement>(null)
   const scene = useRef<BoardScene | null>(null)
   const moveRef = useRef(onMove)
@@ -25,6 +26,10 @@ export function Board3D({ state, mySeat, onMove }: Board3DProps) {
       scene.current = null
     }
   }, [])
+
+  useEffect(() => {
+    if (reconnecting) scene.current?.suspendMotion()
+  }, [reconnecting])
 
   useEffect(() => {
     scene.current?.setState(state, mySeat)
