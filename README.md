@@ -72,3 +72,8 @@ the endpoint answers 503 and peers fall back to STUN. It is a Vercel Function, s
 See [PRD.md](./PRD.md) for the product definition, [ARCHITECTURE.md](./ARCHITECTURE.md) for the
 technical design, [DESIGN.md](./DESIGN.md) for the visual language, and [AGENTS.md](./AGENTS.md)
 for working conventions.
+
+## License
+
+[MIT](./LICENSE) © Vinh Nguyen. Bundled libraries keep their own licenses (three.js,
+PeerJS, React and friends are MIT/ISC; DM Sans and Fraunces are OFL).
