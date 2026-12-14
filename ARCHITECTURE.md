@@ -1,0 +1,107 @@
+# Architecture
+
+## Overview
+
+Petit Renne is a static single-page app with no game server. One player's browser is the
+authoritative host; the others are thin clients connected through WebRTC data channels.
+
+```
+┌─────────────┐   WebRTC data channel   ┌─────────────┐
+│  Guest UI   │ ──────────────────────▶ │  Host UI    │
+│  (React)    │ ◀────────────────────── │  (React)    │
+└─────────────┘   full game state       │  rules      │
+                                       │  engine     │
+┌─────────────┐                         │             │
+│  Guest UI   │ ◀─────────────────────▶ │             │
+└─────────────┘                         └─────────────┘
+        signalling via PeerJS cloud (metadata only)
+```
+
+## Layers
+
+### `src/game` — rules engine
+
+Pure, framework-free TypeScript. `board.ts` defines the 15×15 grid geometry:
+
+- `RING`: the 56-cell shared track, clockwise.
+- `seatPath(seat)`: a player's 62 positions: 55 ring cells, six home-lane cells, then the centre.
+- `SAFE_RING_INDEX`, `START_RING`, `BASE_ORIGIN`, `stableSpots`.
+
+The ring is 56 cells rather than the classic 52 because this board keeps every move
+edge-adjacent, including the four corner turns. It makes the 3D path continuous and the rules
+no more complex.
+
+`engine.ts` is a pure state machine:
+
+```ts
+GameState { players, current, dice, phase: 'roll' | 'move' | 'over', sixes, winner, lastMove, turn }
+applyRoll(state, value): GameState
+applyMove(state, piece): GameState
+legalMoves(state): Move[]
+passTurn(state): GameState
+```
+
+All randomness is a parameter (`applyRoll` takes the die value), so the host owns the only
+source of randomness (`rollDie()` using `crypto.getRandomValues`) and the engine is fully
+deterministic and testable. Illegal actions return the same state object.
+
+Captures compare absolute ring cells, not path positions, so a piece can only be captured on
+the shared track and never in its own home lane. Finished pieces leave the board into the
+centre.
+
+### `src/net` — transport
+
+PeerJS handles signalling and NAT traversal; the public PeerServer cloud provides session
+metadata. Host peer id: `petit-reindeer-<CODE>`.
+
+The host is authoritative:
+
+- Guests send intents only: `join`, `start`, `roll`, `move`.
+- The host validates that the sender is the current player, applies the engine, and broadcasts
+  the full `GameState` with a sequence number.
+- Guests render state; they never compute rules. There is nothing to cheat.
+
+Reconnection: each guest stores a random token in `localStorage` per room code. On reconnect
+the host matches the token to the existing seat and resends the current state. A disconnected
+player's turn is auto-passed after 15 seconds.
+
+Host peer-id collisions on the public server are retried with a fresh room code (up to three
+times). Serialization is PeerJS's default binary channel (`reliable: true`).
+
+### `src/scene` — 3D board
+
+three.js with an `OrthographicCamera` for a true isometric read and `OrbitControls` for orbit
+and zoom. Board coordinates map `(x, y)` to world `(x - 7, 0, y - 7)`.
+
+- The board group rotates around Y so the `mySeat` stable faces the camera (450 ms ease).
+- Pieces are 16 reusable reindeer groups; state changes update target positions and animate
+  them with a small hop. Stacked pieces spread in a ring and shrink.
+- Movable reindeer get a pulsing gold ring. Picking uses a raycast against the pieces group,
+  and a click is only a click when the pointer moved less than 8 px, so orbiting never moves a
+  piece.
+- Rendering is capped at 2× device pixel ratio. The board chunk is lazy-loaded; three.js is
+  never part of the first paint.
+
+### `src/screens`, `src/components`, `src/hooks`
+
+React UI. `useRoom()` owns one `HostRoom` or `GuestRoom` and exposes lobby, game state and
+actions. Screens are `Home → Lobby → Game`; the game-over dialog is part of the game screen.
+The seat is derived from the authoritative state, not from lobby order, so colours always
+match the board.
+
+## Design decisions
+
+- **Host-authoritative, not peer-to-peer consensus.** A full state broadcast is a few
+  kilobytes and removes all desync and cheating classes.
+- **No server.** Keeps the product free to host and private by default; the tradeoff is that
+  the host's connection is the room.
+- **Pure engine, imperative 3D.** Rules are unit-tested without a DOM; rendering is a separate
+  concern.
+- **CSS/DOM for the interface, WebGL only for the board.** Text, dialogs, dice and controls stay
+  accessible and crisp; the board is the one place 3D pays off.
+
+## Testing
+
+`pnpm test` runs Vitest over the engine: board adjacency, path continuity, six-to-leave,
+extra turns, three-six forfeit, exact finish, captures, safe squares, and winning.
+The networking layer is exercised manually with two browser sessions.

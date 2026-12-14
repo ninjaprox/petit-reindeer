@@ -1,0 +1,66 @@
+# Petit Renne
+
+A cosy Christmas reindeer race for two to four players, played together over the web.
+
+Petit Renne is a Ludo-style board game: each player leads four reindeer out of their stable,
+around a snowy track, and into the star at the centre. Players create a room, share a five-letter
+code, and the host's browser runs the game while everyone else connects to it directly over
+WebRTC.
+
+## Play
+
+1. Open the app and enter your name.
+2. **Create a room** to host, or enter a friend's code and **Join**.
+3. The host deals the board once two to four players are in.
+4. Roll a six to leave your stable, tap a reindeer to move it, and bring all four home.
+
+Drag the board to orbit it, pinch or scroll to zoom. The board always turns so the current
+player's stable is closest to them.
+
+## Rules
+
+- Four reindeer per player. A six is required to leave the stable.
+- Rolling a six, or capturing an opponent, grants another roll. Three sixes in a row forfeit the turn.
+- Landing on an opponent sends it back to its stable, unless the square is safe.
+- Safe squares are the four entry squares and the four marked star squares.
+- A reindeer must reach the centre with an exact roll.
+- The first player to bring all four reindeer home wins.
+
+## Stack
+
+Vite, React, TypeScript, Tailwind CSS, shadcn/ui on Base UI, three.js, PeerJS.
+The rules engine is framework-free TypeScript and is covered by Vitest.
+
+## Development
+
+```bash
+pnpm install
+pnpm dev      # random port each run, printed in the terminal
+pnpm test     # rules engine tests
+pnpm build    # typecheck and production build
+pnpm lint     # oxlint
+```
+
+Requires Node 20+ and pnpm.
+
+## Project layout
+
+```
+src/
+  game/       board geometry, rules engine and tests
+  net/        PeerJS room transport and wire protocol
+  scene/      three.js isometric board
+  components/ UI primitives and board wrapper
+  screens/    home, lobby and game screens
+  hooks/      room state hook
+```
+
+## Hosting
+
+The app is a static site; deploy the `dist/` output anywhere. Multiplayer uses the public
+PeerJS signalling cloud (`0.peerjs.com`) by default, so no server is needed. For heavy traffic,
+point PeerJS at your own signalling server.
+
+See [PRD.md](./PRD.md) for the product definition, [ARCHITECTURE.md](./ARCHITECTURE.md) for the
+technical design, [DESIGN.md](./DESIGN.md) for the visual language, and [AGENTS.md](./AGENTS.md)
+for working conventions.
