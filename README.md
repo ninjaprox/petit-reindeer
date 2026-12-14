@@ -72,7 +72,7 @@ the endpoint answers 503 and peers fall back to STUN. It is a Vercel Function, s
 `vercel dev` rather than `pnpm dev` when testing TURN locally.
 
 The canonical URLs in `index.html`, `invite.html`, `public/robots.txt` and `public/sitemap.xml`
-point at https://petit-reindeer.vercel.app. Replace that origin with yours when you deploy a
+point at https://reindeer.vinhis.me. Replace that origin with yours when you deploy a
 fork.
 
 See [PRD.md](./PRD.md) for the product definition, [ARCHITECTURE.md](./ARCHITECTURE.md) for the
