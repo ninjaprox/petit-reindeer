@@ -33,6 +33,8 @@ export default function App() {
         error={room.error}
         onRoll={room.roll}
         onMove={room.move}
+        emote={room.emote}
+        onEmote={room.sendEmote}
         onStart={room.startGame}
         onLeave={room.leave}
       />

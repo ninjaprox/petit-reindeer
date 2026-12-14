@@ -59,6 +59,7 @@ function hostRoom() {
     onStatus: () => {},
     onError: () => {},
     onCode: () => {},
+    onEmote: () => {},
   })
   const internal = room as unknown as Internals
   return { internal, opened: vi.waitFor(() => expect(internal.peer).not.toBeNull()) }
@@ -87,6 +88,21 @@ describe('host authority', () => {
     expect(internal.state.players[0].pieces[0]).toBe(-1)
     internal.move(host, 0)
     expect(internal.state.players[0].pieces[0]).toBe(0)
+  })
+
+  it('relays preset emotes from a seat and drops anything else', async () => {
+    const { internal, opened } = hostRoom()
+    await opened
+    const guestConn = fakeConn('peer-a')
+    internal.accept(asConn(guestConn))
+    guestConn.emit('data', { t: 'join', name: 'Guest', token: 'guest-token' })
+    guestConn.sent.length = 0
+
+    guestConn.emit('data', { t: 'emote', emoji: 'not a preset' })
+    expect(guestConn.sent).toHaveLength(0)
+
+    guestConn.emit('data', { t: 'emote', emoji: '🎄' })
+    expect(guestConn.sent).toContainEqual({ t: 'emote', seat: 1, emoji: '🎄' })
   })
 
   it('returns the same seat when a guest reconnects with its token', async () => {

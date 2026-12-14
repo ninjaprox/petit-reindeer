@@ -15,7 +15,7 @@ import { FINISH } from '@/game/board'
 import { legalMoves, type GameState } from '@/game/engine'
 import { TEAM_COLORS, TEAM_NAMES } from '@/game/theme'
 import { cn } from '@/lib/utils'
-import type { ConnectionStatus, LobbyState } from '@/net/protocol'
+import { EMOTES, type ConnectionStatus, type Emote, type LobbyState } from '@/net/protocol'
 
 const Board3D = lazy(() =>
   import('@/components/Board3D').then((module) => ({ default: module.Board3D })),
@@ -28,6 +28,8 @@ interface GameScreenProps {
   isHost: boolean
   status: ConnectionStatus
   error: string | null
+  emote: { id: number; seat: number; emoji: Emote } | null
+  onEmote: (emoji: Emote) => void
   onRoll: () => void
   onMove: (piece: number) => void
   onStart: () => void
@@ -41,6 +43,8 @@ export function GameScreen({
   isHost,
   status,
   error,
+  emote,
+  onEmote,
   onRoll,
   onMove,
   onStart,
@@ -118,6 +122,17 @@ export function GameScreen({
             {error}
           </div>
         )}
+        {emote && (
+          <div
+            key={emote.id}
+            className="emote-pop pointer-events-none absolute top-3 right-4 flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 backdrop-blur"
+          >
+            <span className="text-lg leading-none">{emote.emoji}</span>
+            <span className="text-xs font-medium text-snow/70">
+              {state.players[emote.seat]?.name}
+            </span>
+          </div>
+        )}
       </div>
 
       <footer className="px-4 pt-2 pb-[max(env(safe-area-inset-bottom),0.9rem)]">
@@ -167,6 +182,21 @@ export function GameScreen({
             ))}
           </div>
         )}
+
+        <div className="mb-2 flex items-center justify-between gap-1">
+          {EMOTES.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              aria-label={`Send ${emoji}`}
+              disabled={status !== 'connected'}
+              onClick={() => onEmote(emoji)}
+              className="grid size-11 place-items-center rounded-full border border-white/10 bg-white/[0.03] text-lg transition hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:outline-none active:scale-95 disabled:opacity-40"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
 
         <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur">
           <Die

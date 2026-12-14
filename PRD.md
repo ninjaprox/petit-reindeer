@@ -41,6 +41,7 @@ game. Most sessions are on a phone, one-handed, while chatting.
 - Authoritative rules as described below.
 - Isometric 3D board, orbitable, initially oriented to the local player's stable.
 - Turn indicator, player list with reindeer home counts, die, roll button, contextual hint.
+- Quick emoji reactions from a fixed preset.
 - Winning dialog with rematch for the host.
 
 ### F4. Rules

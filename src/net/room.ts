@@ -3,6 +3,8 @@ import { applyMove, applyRoll, createGame, passTurn, rollDie, type GameState } f
 import {
   MAX_PLAYERS,
   hostPeerId,
+  isEmote,
+  type Emote,
   makeRoomCode,
   type ClientMessage,
   type ConnectionStatus,
@@ -27,6 +29,7 @@ export interface HostCallbacks {
   onStatus: (status: ConnectionStatus) => void
   onError: (message: string) => void
   onCode: (code: string) => void
+  onEmote: (seat: number, emoji: Emote) => void
 }
 
 const HOST_ID = 'host'
@@ -41,6 +44,7 @@ export class HostRoom {
   private passTimer: ReturnType<typeof setTimeout> | null = null
   private attempts = 0
   private closed = false
+  private lastEmote = new Map<string, number>()
   private callbacks: HostCallbacks
 
   constructor(hostName: string, callbacks: HostCallbacks) {
@@ -101,6 +105,7 @@ export class HostRoom {
       if (message.t === 'start') this.start(player)
       if (message.t === 'roll') this.roll(player)
       if (message.t === 'move') this.move(player, message.piece)
+      if (message.t === 'emote') this.emote(message.emoji, player)
     })
     conn.on('close', () => this.disconnect(conn.peer))
     conn.on('error', () => this.disconnect(conn.peer))
@@ -217,6 +222,19 @@ export class HostRoom {
     this.broadcastState()
   }
 
+  /** Broadcast a preset reaction, throttled per player. */
+  emote(emoji: Emote, player?: HostPlayer) {
+    if (!isEmote(emoji)) return
+    const actor = player ?? this.players[0]
+    const now = Date.now()
+    if (now - (this.lastEmote.get(actor.id) ?? 0) < 700) return
+    this.lastEmote.set(actor.id, now)
+    this.callbacks.onEmote(actor.seat, emoji)
+    for (const conn of this.conns.values()) {
+      this.send(conn, { t: 'emote', seat: actor.seat, emoji })
+    }
+  }
+
   /** Skip a disconnected player's turn after a grace period. */
   private schedulePass() {
     if (this.passTimer) clearTimeout(this.passTimer)
@@ -249,6 +267,7 @@ export interface GuestCallbacks {
   onStatus: (status: ConnectionStatus) => void
   onError: (message: string) => void
   onPlayerId: (id: string) => void
+  onEmote: (seat: number, emoji: Emote) => void
 }
 
 export class GuestRoom {
@@ -321,6 +340,7 @@ export class GuestRoom {
     }
     if (message.t === 'lobby') this.callbacks.onLobby(message.lobby)
     if (message.t === 'state') this.callbacks.onState(message.state)
+    if (message.t === 'emote') this.callbacks.onEmote(message.seat, message.emoji)
     if (message.t === 'error') this.callbacks.onError(message.message)
   }
 

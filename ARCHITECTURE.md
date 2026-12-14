@@ -59,7 +59,7 @@ TURN key stays server-side. Host peer id: `petit-reindeer-<CODE>`.
 
 The host is authoritative:
 
-- Guests send intents only: `join`, `start`, `roll`, `move`.
+- Guests send intents only: `join`, `start`, `roll`, `move`, `emote`.
 - The host validates that the sender is the current player, applies the engine, and broadcasts
   the full `GameState` with a sequence number.
 - Guests render state; they never compute rules. There is nothing to cheat.
