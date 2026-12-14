@@ -22,7 +22,6 @@
     "peerjs": "^1.5.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "shadcn": "^4.24.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
@@ -34,6 +33,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
     "prettier": "^3.10.2",
+    "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.4.0",
     "typescript": "~7.0.2",
