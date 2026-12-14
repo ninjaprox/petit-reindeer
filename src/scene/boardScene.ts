@@ -28,6 +28,9 @@ interface PieceView {
   piece: number
   from: THREE.Vector3
   to: THREE.Vector3
+  base: THREE.Vector3
+  facing: number
+  facingTarget: number
   progress: number
   moving: boolean
   scale: number
@@ -260,7 +263,10 @@ export class BoardScene {
         ring.position.y = 0.03
         ring.visible = false
         group.add(ring)
-        group.position.copy(toWorld(stableSpots(seat)[piece])).setY(0.37)
+        const home = toWorld(stableSpots(seat)[piece])
+        group.position.copy(home).setY(0.37)
+        const facing = Math.atan2(-home.x, -home.z)
+        group.rotation.y = facing
         this.piecesGroup.add(group)
         this.pieces.push({
           group,
@@ -269,6 +275,9 @@ export class BoardScene {
           piece,
           from: group.position.clone(),
           to: group.position.clone(),
+          base: home.clone(),
+          facing,
+          facingTarget: facing,
           progress: 1,
           moving: false,
           scale: 1.12,
@@ -323,6 +332,12 @@ export class BoardScene {
           target.z += Math.sin(angle) * 0.17
         }
         view.targetScale = items.length > 1 ? 0.85 : 1.12
+        const dx = item.base.x - view.base.x
+        const dz = item.base.z - view.base.z
+        if (dx * dx + dz * dz > 0.01) {
+          view.facingTarget = Math.atan2(dx, dz)
+          view.base.copy(item.base)
+        }
         if (!target.equals(view.to)) {
           view.from = view.group.position.clone()
           view.to = target
@@ -426,6 +441,9 @@ export class BoardScene {
       }
       view.scale += (view.targetScale - view.scale) * Math.min(1, delta * 8)
       view.group.scale.setScalar(view.scale)
+      const turn = shortestAngle(view.facing, view.facingTarget)
+      view.facing += turn * Math.min(1, delta * 10)
+      view.group.rotation.y = view.facing
       if (view.ring.visible) {
         const pulse = 1 + Math.sin(this.clock.elapsedTime * 4) * 0.08
         view.ring.scale.setScalar(pulse)
