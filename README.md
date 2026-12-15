@@ -9,6 +9,13 @@ around a snowy track, and into the star at the centre. Players create a room, sh
 code, and the host's browser runs the game while everyone else connects to it directly over
 WebRTC.
 
+## Demo
+
+Two 30-second walkthroughs, recorded in `demo/`:
+
+- [Desktop](./demo/petit-reindeer-30s.mp4) (1280×720)
+- [Mobile](./demo/petit-reindeer-mobile-30s.mp4) (390×844, phone-sized)
+
 ## Play
 
 1. Open the app and enter your name.
