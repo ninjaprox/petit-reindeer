@@ -16,6 +16,7 @@ import {
 import { STABLE, cellKey, legalMoves, type GameState } from '@/game/engine'
 import { PALETTE as P, TEAM_COLORS } from '@/game/theme'
 import {
+  breedLoader,
   Carving,
   footprint,
   parcel,
@@ -33,6 +34,17 @@ import {
   type Timing,
   type Transition,
 } from '@/scene/motion'
+
+// The lazy board chunk resolves once every breed is parsed, so pieces never pop in.
+const breeds = await Promise.all(
+  Object.values(
+    import.meta.glob<string>('@/assets/reindeer/*.glb', {
+      query: '?url',
+      import: 'default',
+      eager: true,
+    }),
+  ).map((url) => breedLoader.loadAsync(url)),
+)
 
 const TILE = 0.16
 const YARD = 0.29
@@ -68,7 +80,12 @@ interface Motion {
 interface PieceView {
   seat: number
   piece: number
-  group: THREE.Mesh
+  group: THREE.Object3D
+  body: THREE.Mesh[]
+  mixer: THREE.AnimationMixer
+  clips: THREE.AnimationClip[]
+  idleAt: number
+  clipEnd: number
   gift: THREE.Mesh
   marker: THREE.Mesh
   tabOffset: number | null
@@ -106,6 +123,7 @@ export class BoardScene {
   private reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
   private rotation = { from: 0, to: 0, start: 0 }
   private frame = 0
+  private last = performance.now()
   private resizeObserver = new ResizeObserver(() => this.resize())
   private events = new AbortController()
   private container: HTMLElement
@@ -115,7 +133,8 @@ export class BoardScene {
   private press: { x: number; y: number; view: PieceView } | null = null
   private hover: PieceView | null = null
 
-  constructor(container: HTMLElement, onPiece: (piece: number) => void) {
+  /** `room` seeds the breed draw, so every player at the table sees the same herd. */
+  constructor(container: HTMLElement, room: string, onPiece: (piece: number) => void) {
     this.container = container
     this.onPiece = onPiece
     const canvas = this.renderer.domElement
@@ -147,7 +166,7 @@ export class BoardScene {
     const rim = new THREE.DirectionalLight(P.rim, 0.97)
     rim.position.set(-9, 7, 12)
     this.scene.add(this.board, key, rim, new THREE.HemisphereLight(P.sky, P.pine, 1.25))
-    this.buildBoard()
+    this.buildBoard(room)
     const options = { signal: this.events.signal }
     canvas.addEventListener('pointerdown', this.handleDown, options)
     canvas.addEventListener('pointermove', this.handleMove, options)
@@ -167,7 +186,7 @@ export class BoardScene {
     this.loop()
   }
 
-  private buildBoard() {
+  private buildBoard(room: string) {
     const a = new Carving()
     for (const [width, height, y, color] of [
       [16.3, 0.22, -0.82, P.gold],
@@ -199,6 +218,12 @@ export class BoardScene {
       else a.paint(P.goldLight, star(4, 0.245, 0), x, TILE + 0.01, z)
     })
     const arrow = tabGeometry()
+    // FNV-1a of the room code: a random-looking breed per team, the same on every device.
+    const hash = (text: string) =>
+      [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0
+    const herd = breeds
+      .map((breed, i) => ({ breed, key: hash(`${i}:${room.toUpperCase()}`) }))
+      .sort((a, b) => a.key - b.key)
     TEAM_COLORS.forEach((team, seat) => {
       paths[seat].slice(RING_STEPS, FINISH).forEach((cell, i) => block(cell, stepTop(i), team))
       const origin = BASE_ORIGIN[seat]
@@ -218,7 +243,7 @@ export class BoardScene {
         if (obj instanceof THREE.Mesh && !obj.material.transparent) this.buildings.push(obj)
       })
       this.board.add(yard)
-      const animal = reindeer(team),
+      const { breed } = herd[seat % herd.length],
         present = parcel(team)
       stableSpots(seat).forEach((spot, piece) => {
         const nest = world(spot, NEST)
@@ -236,7 +261,7 @@ export class BoardScene {
           NEST - 0.0325,
           nest.z,
         )
-        const group = animal.clone(),
+        const { animal: group, body } = reindeer(breed, team),
           gift = present.clone(),
           shadow = this.shadow.clone()
         shadow.material = this.shadow.material.clone()
@@ -248,6 +273,11 @@ export class BoardScene {
           seat,
           piece,
           group,
+          body,
+          mixer: new THREE.AnimationMixer(group),
+          clips: breed.animations,
+          idleAt: performance.now() + Math.random() * 6000,
+          clipEnd: 0,
           gift,
           shadow,
           marker,
@@ -373,6 +403,24 @@ export class BoardScene {
         variation: victim < 0 ? 0 : victim % 4,
       }
     })
+  }
+
+  /** Idle clips start and end at rest; between them the reindeer stands still. */
+  private idle(v: PieceView, now: number, delta: number) {
+    if (v.motion || this.reduce.matches || !v.group.visible) {
+      // Stopping restores the rest pose, so a hop never starts mid-paw.
+      if (v.clipEnd > now) v.mixer.stopAllAction()
+      v.clipEnd = 0
+      v.idleAt = Math.max(v.idleAt, now + 1500 + Math.random() * 3000)
+      return
+    }
+    if (now >= v.idleAt) {
+      const clip = v.clips[Math.floor(Math.random() * v.clips.length)]
+      v.mixer.clipAction(clip).reset().setLoop(THREE.LoopOnce, 1).play()
+      v.clipEnd = now + clip.duration * 1000
+      v.idleAt = v.clipEnd + 1500 + Math.random() * 6000
+    }
+    v.mixer.update(delta)
   }
 
   private contact(v: PieceView, point: THREE.Vector3, size: number, lift = 0) {
@@ -541,14 +589,17 @@ export class BoardScene {
       new THREE.Vector2((x / r.width) * 2 - 1, 1 - (y / r.height) * 2),
       this.camera,
     )
-    const targets = this.pieces.flatMap((v) =>
-      [v.group, v.marker, v.gift].filter((mesh) => mesh.visible),
-    )
+    const targets = this.pieces.flatMap((v) => [
+      ...(v.group.visible ? v.body : []),
+      ...[v.marker, v.gift].filter((mesh) => mesh.visible),
+    ])
     const hit = this.raycaster.intersectObjects([...targets, ...this.buildings], false)[0]
     if (hit)
       return (
         this.pieces.find(
-          (v) => v.marker.visible && (v.group === hit.object || v.marker === hit.object),
+          (v) =>
+            v.marker.visible &&
+            (v.body.includes(hit.object as THREE.Mesh) || v.marker === hit.object),
         ) ?? null
       )
     // Fill gaps between legs and antlers. An opposing silhouette also owns its gaps.
@@ -569,6 +620,8 @@ export class BoardScene {
   private loop = () => {
     this.frame = requestAnimationFrame(this.loop)
     const now = performance.now()
+    const delta = Math.min(now - this.last, 100) / 1000
+    this.last = now
     // Some browsers update matches without firing a change event during playback.
     if (this.controls.enableDamping === this.reduce.matches) {
       this.controls.enableDamping = !this.reduce.matches
@@ -583,6 +636,7 @@ export class BoardScene {
     )
     for (const v of this.pieces) {
       if (v.motion) this.animate(v, v.motion, now)
+      this.idle(v, now, delta)
       if (v.marker.visible) {
         const marker = v.marker
         marker.quaternion.copy(this.board.quaternion).invert().multiply(this.camera.quaternion)
@@ -607,6 +661,7 @@ export class BoardScene {
     this.controls.dispose()
     const resources = new Set<THREE.BufferGeometry | THREE.Material>()
     this.scene.traverse((obj) => {
+      if (obj instanceof THREE.SkinnedMesh) obj.skeleton.dispose()
       if (obj instanceof THREE.Mesh) {
         resources.add(obj.geometry)
         resources.add(obj.material)

@@ -1,5 +1,8 @@
 import * as THREE from 'three'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { PALETTE as P, TEAM_COLORS } from '@/game/theme'
 
 /** Bake rigid painted parts into one draw, with flat normals across the cuts. */
@@ -52,74 +55,22 @@ export class Carving {
   }
 }
 
+/** Every breed shares one rig, the `Idle_*` clips and a white `Team` scarf material. */
+export const breedLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+
 /** Local +Z is forward, hoof soles are at zero. */
-export function reindeer(team: string) {
-  const a = new Carving()
-  a.jewel(P.fur, 0, 0.39, -0.06, 0.26, 0.235, 0.35, -0.13)
-  a.jewel(P.cream, 0, 0.42, 0.16, 0.21, 0.21, 0.17)
-  a.jewel(P.cream, 0, 0.49, -0.365, 0.1, 0.085, 0.16, 0.8)
-  for (const side of [-1, 1]) {
-    for (const z of [-0.22, 0.135]) {
-      a.paint(P.furShade, new THREE.CylinderGeometry(0.078, 0.043, 0.29, 6), side * 0.14, 0.205, z)
-      a.paint(
-        P.hoof,
-        new THREE.CylinderGeometry(0.052, 0.071, 0.085, 6).scale(1, 1, 1.3),
-        side * 0.14,
-        0.0425,
-        z + 0.012,
-      )
+export function reindeer(breed: GLTF, team: string) {
+  const animal = clone(breed.scene)
+  const body: THREE.Mesh[] = []
+  animal.traverse((part) => {
+    if (!(part instanceof THREE.Mesh)) return
+    if (part.material.name === 'Team') {
+      part.material = part.material.clone()
+      part.material.color.set(team)
     }
-    // Swept beams with two open forks and contrasting ivory tips.
-    const branch = (
-      x: number,
-      y: number,
-      z: number,
-      r: number,
-      h: number,
-      angle: number,
-      color: string,
-    ) => {
-      a.paint(
-        color,
-        new THREE.CylinderGeometry(r * 0.55, r, h, 5).rotateX(-0.32).rotateZ(-side * angle),
-        side * x,
-        y,
-        z,
-      )
-    }
-    branch(0.185, 0.953, 0.156, 0.055, 0.265, 0.71, P.timberLight)
-    branch(0.295, 1.083, 0.1, 0.052, 0.245, 0.54, P.antler)
-    branch(0.205, 1.085, 0.125, 0.045, 0.197, -0.12, P.cream)
-    branch(0.337, 1.058, 0.104, 0.043, 0.185, 1.02, P.cream)
-    a.jewel(P.fur, side * 0.237, 0.84, 0.182, 0.082, 0.165, 0.068, 0, -side * 0.98)
-    a.jewel(P.furShade, side * 0.246, 0.845, 0.218, 0.042, 0.115, 0.037, 0, -side * 0.98)
-  }
-  // Knit collar, knot and a double fold over the shoulder, visible from behind.
-  a.paint(P.furShade, new THREE.CylinderGeometry(0.25, 0.242, 0.06, 9), 0, 0.493, 0.157)
-  a.paint(team, new THREE.CylinderGeometry(0.225, 0.261, 0.169, 9).rotateZ(0.11), 0, 0.578, 0.16)
-  a.jewel(team, -0.21, 0.598, 0.075, 0.104, 0.107, 0.11)
-  a.paint(
-    team,
-    new THREE.BoxGeometry(0.165, 0.075, 0.39).rotateY(0.15).rotateZ(0.55),
-    -0.17,
-    0.56,
-    -0.115,
-  )
-  a.paint(
-    team,
-    new THREE.BoxGeometry(0.155, 0.066, 0.18).rotateX(-0.2).rotateY(-0.3),
-    -0.08,
-    0.603,
-    -0.127,
-  )
-  a.jewel(P.fur, 0, 0.766, 0.237, 0.24, 0.228, 0.221, -0.18)
-  a.jewel(P.cream, 0, 0.707, 0.402, 0.169, 0.113, 0.15, -0.22)
-  a.jewel(P.nose, 0, 0.76, 0.518, 0.087, 0.074, 0.074)
-  for (const side of [-1, 1]) {
-    a.jewel(P.hoof, 0.139 * side, 0.811, 0.381, 0.045, 0.058, 0.041)
-    a.jewel(P.snow, 0.144 * side, 0.83, 0.411, 0.014, 0.016, 0.013)
-  }
-  return a.mesh()
+    body.push(part)
+  })
+  return { animal, body }
 }
 
 export function parcel(team: string) {

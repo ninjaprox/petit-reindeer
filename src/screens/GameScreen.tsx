@@ -107,6 +107,7 @@ export function GameScreen({
         <Suspense fallback={<div className="h-full w-full" />}>
           <Board3D
             state={state}
+            room={lobby.code}
             mySeat={mySeat}
             onMove={onMove}
             reconnecting={status === 'reconnecting'}

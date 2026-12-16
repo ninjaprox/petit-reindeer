@@ -51,8 +51,10 @@ carry hierarchy before size does.
   stables, fences and tiered firs frame four open nests in each team-painted courtyard.
 - Bevelled ivory track blocks, ring inlays on team entries and four-point inlays on the other
   safe squares. Six rising team steps lead to a folded five-point brass star on dark pine.
-- Carved chestnut reindeer with forked antlers, red noses, cream muzzles, dark hooves and
-  broad team scarves folded over one shoulder. Warm side light, cool fill and soft contact
+- Carved wooden reindeer with red noses, cream muzzles, dark hooves and broad team scarves
+  folded over one shoulder. Four breeds share one rig: chestnut `classic`, dark `elder` with
+  flat antlers, spotted `fawn` and pale `snow`. The room code deals one breed per team, the same on every screen;
+  the scarf alone carries the team colour. Warm side light, cool fill and soft contact
   shadows bring out the facets. Stacks spread and shrink within the occupied cell.
 - Orthographic isometric camera with orbit and zoom. Your stable starts at the front.
 - Static, dark-edged gold tabs point down at legal local reindeer. Tabs face the camera and
@@ -72,8 +74,10 @@ for quiet actions. Radii: 14 px controls, 20 px cards, 30 px paper panels.
   A finisher rises into a brief gold glint at the star, leaving a parcel in its nest
   (700–920 ms total). Neither effect delays controls or the winning dialog.
 - Snow drifts continuously at low contrast. The village itself stays still between moves.
+- Resting reindeer idle on their own: a random breathe, look-around or paw clip (4–6 s), then
+  a 1.5–7.5 s pause. A move stops the clip at rest pose before the hop.
 - With `prefers-reduced-motion`, positions, gifts and orientation settle immediately, with
-  no automatic travel, effects or orbit inertia. Manual orbit and zoom remain available.
+  no automatic travel, idle clips, effects or orbit inertia. Manual orbit and zoom remain available.
 
 ## Writing
 

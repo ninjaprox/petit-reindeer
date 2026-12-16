@@ -78,7 +78,12 @@ and zoom. Board coordinates map `(x, y)` to world `(x - 7, 0, y - 7)`.
 
 - `BoardScene` orients the local stable toward the starting camera (450 ms ease). Ordinary
   turns do not undo manual orbit. The board and three.js load only through lazy `Board3D`.
-- `models.ts` bakes rigid vertex-coloured parts into shared faceted meshes. The board uses
+- `models.ts` bakes rigid vertex-coloured parts into shared faceted meshes. Reindeer are
+  skinned glTF breeds in `src/assets/reindeer/`, loaded before the lazy board chunk resolves,
+  cloned with `SkeletonUtils` and tinted through their `Team` material. Each has its own
+  `AnimationMixer`. Build each breed from its Blender export with
+  `gltf-transform resample` → `weld` → `meshopt --level high` (decoded by three's `MeshoptDecoder`).
+  `models.test.ts` checks every breed's clips, scarf, ground contact and height. The board uses
   one render pass, feathered contact footprints, no shadow maps and at most 2× pixel ratio.
 - Each `(seat, piece)` has a fixed nest, animal, parcel, shadow and selection tab. Layout uses
   `seatPath`, `stableSpots` and absolute `cellKey` stacks, never an interpolated position.
