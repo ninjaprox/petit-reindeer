@@ -47,11 +47,13 @@ carry hierarchy before size does.
 ## The board
 
 - 15×15 grid, 56-cell ring, six-cell home lanes, central star.
-- A miniature winter village on a pine slab with a brass tray edge. Every team-painted
-  courtyard has the same layout, turned to its seat: a snow-capped stable backing onto the
-  board edge, firs, a log pile and a lantern behind it, fenced sides with a gate, a trough
-  between four open nests, and a team signpost and hay bale at the front. The room code deals
-  one of four stables per team (`classic`, `lodge`, `barn`, `chalet`), the same on every screen.
+- A miniature winter village on a pine slab with a brass tray edge. Each team-painted
+  courtyard is one of four arrangements, dealt by the room code with one of four stables
+  (`classic`, `lodge`, `barn`, `chalet`), the same on every screen: a courtyard with the
+  stable at the back and four nests in a square, a corner barn with nests ringed round a well,
+  a side shed with two columns of nests between fences, and a paddock with a diamond of
+  nests round a trough. Firs, log piles, lanterns, hay, rocks and a team signpost fill the
+  rest, and never cover a nest.
 - Bevelled ivory track blocks, ring inlays on team entries and four-point inlays on the other
   safe squares. Six rising team steps lead to a folded five-point brass star on dark pine.
 - Carved wooden reindeer with red noses, cream muzzles, dark hooves and broad team scarves

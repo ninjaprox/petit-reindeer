@@ -122,48 +122,164 @@ export function footprint() {
   )
 }
 
-/** Yard furniture in yard space: the stable backs onto -z, the nests open towards +z. */
-const FURNITURE: [name: string, x: number, z: number, turn?: number][] = [
-  ['fir_tall', -2.12, -2.08],
-  ['fir_small', -1.42, -2.5, 1],
-  ['fir_medium', 2.12, -2.12, 2],
-  ['snow_mound_small', 1.45, -2.52],
-  ['log_pile', -1.32, -1.58, 0.2],
-  ['lantern', 1.22, -1.6, Math.PI],
-  ['trough', 0, -0.6],
-  ...[-0.75, 0.25, 1.25].flatMap((z): [string, number, number, number][] => [
-    ['fence_straight', -2.55, z, -Math.PI / 2],
-    [z === 0.25 ? 'fence_gate' : 'fence_straight', 2.55, z, -Math.PI / 2],
+type Place = [name: string, x: number, z: number, turn?: number]
+/** A yard in yard space: -z and +x back onto the board edges, -x and +z face the track. */
+export interface YardLayout {
+  stable: [x: number, z: number, turn?: number]
+  nests: [x: number, z: number][]
+  props: Place[]
+}
+const Q = Math.PI / 4
+/** A fence run along z at `x`, from `z0` in whole cells, closed with a post. */
+const fenceZ = (x: number, z0: number, cells: number, gate = -1): Place[] => [
+  ...Array.from({ length: cells }, (_, i): Place => [
+    i === gate ? 'fence_gate' : 'fence_straight',
+    x,
+    z0 + 0.5 + i,
+    -2 * Q,
   ]),
-  ['fence_post', -2.55, 1.75],
-  ['fence_post', 2.55, 1.75],
-  ['signpost', -2.18, 2.28, 0.5],
-  ['snow_mound_small', 0, 2.36, 0.4],
-  ['hay_bale', 1.92, 2.3, 0.2],
-  ['rock_small', 2.36, 1.98],
+  ['fence_post', x, z0 + cells],
+]
+/** A fence run along x at `z`, from `x0` in whole cells, closed with a post. */
+const fenceX = (z: number, x0: number, cells: number, gate = -1): Place[] => [
+  ...Array.from({ length: cells }, (_, i): Place => [
+    i === gate ? 'fence_gate' : 'fence_straight',
+    x0 + 0.5 + i,
+    z,
+  ]),
+  ['fence_post', x0 + cells, z],
 ]
 
+/** Four arrangements, dealt one per seat by the room code. */
+export const YARDS: YardLayout[] = [
+  // Courtyard: the stable at the back, four nests in a square, fenced sides.
+  {
+    stable: [0, -2.36],
+    nests: [
+      [-1.25, -0.6],
+      [1.25, -0.6],
+      [-1.25, 1.5],
+      [1.25, 1.5],
+    ],
+    props: [
+      ['fir_tall', -2.12, -2.08],
+      ['fir_small', -1.42, -2.5, 1],
+      ['fir_medium', 2.12, -2.12, 2],
+      ['snow_mound_small', 1.45, -2.52],
+      ['log_pile', -1.32, -1.58, 0.2],
+      ['lantern', 1.22, -1.6, Math.PI],
+      ['trough', 0, -0.6],
+      ...fenceZ(-2.55, -1.25, 3),
+      ...fenceZ(2.55, -1.25, 3, 1),
+      ['signpost', -2.18, 2.28, 0.5],
+      ['snow_mound_small', 0, 2.36, 0.4],
+      ['hay_bale', 1.92, 2.3, 0.2],
+      ['rock_small', 2.36, 1.98],
+    ],
+  },
+  // Corner barn: the stable turned out of the board corner, nests in a ring round a well.
+  {
+    stable: [1.62, -1.62, -Q],
+    nests: [
+      [-1.8, -1.8],
+      [-1.85, 0.25],
+      [-0.4, 1.8],
+      [1.8, 1.8],
+    ],
+    props: [
+      ['well', 0, 0, Q],
+      ['fir_tall', 2.2, 0.4],
+      ['fir_small', 0.25, -2.25, 2],
+      ['fir_medium', -2.15, 2.15, 1],
+      ['log_pile', -0.55, -2.2, -0.3],
+      ['lantern', 0.95, 0.1, -Q],
+      ['hay_bale', 0.75, 1.0, 0.5],
+      ['rock_large', -0.9, -0.75, 1],
+      ['snow_mound_small', 1.0, 2.35],
+      ['rock_small', -2.4, -0.85],
+    ],
+  },
+  // Side shed: the stable along the track side, nests in two columns, fenced front and back.
+  {
+    stable: [-2.08, 0, 2 * Q],
+    nests: [
+      [-0.35, -1.3],
+      [1.75, -1.3],
+      [-0.35, 1.3],
+      [1.75, 1.3],
+    ],
+    props: [
+      ['trough', 0.7, 0, 2 * Q],
+      ...fenceX(-2.55, -1, 3),
+      ...fenceX(2.55, -1, 3, 1),
+      ['fir_tall', -2.1, -2.05],
+      ['fir_medium', -2.15, 2.1, 1],
+      ['fir_small', 2.25, -2.2],
+      ['lantern', -1.3, 1.3, Math.PI],
+      ['log_pile', -1.2, -1.95, 0.1],
+      ['hay_bale', 0.7, -1.6],
+      ['signpost', 0.75, 1.75, -0.3],
+      ['rock_small', 2.35, 0],
+    ],
+  },
+  // Paddock: the stable in the back corner, nests in a diamond round a trough, a fenced edge.
+  {
+    stable: [1.35, -2.15],
+    nests: [
+      [-0.2, -0.6],
+      [-1.65, 0.65],
+      [1.25, 0.65],
+      [-0.2, 1.85],
+    ],
+    props: [
+      ['trough', 0, 0.65, 2 * Q],
+      ...fenceZ(2.55, -1.25, 3, 1),
+      ['well', -1.7, -1.75, 0.3],
+      ['fir_tall', -0.35, -2.2],
+      ['fir_medium', 2.1, 2.15, 2],
+      ['fir_small', -2.2, 2.2],
+      ['lantern', 0.15, -1.45],
+      ['rock_large', 2.1, -0.7, 0.6],
+      ['signpost', -2.25, -0.5],
+      ['snow_mound_small', 0.85, 2.3],
+    ],
+  },
+]
+
+/** Clone a layout's props from the kit into `yard`, in yard space. */
+export function arrange(
+  kit: THREE.Object3D,
+  layout: YardLayout,
+  yard: THREE.Object3D = new THREE.Group(),
+) {
+  for (const [name, x, z, turn = 0] of layout.props) {
+    const prop = kit.getObjectByName(name)
+    if (!prop) throw new Error(`Missing prop ${name}`)
+    // A holder keeps the node's own transform, which dequantizes meshopt positions.
+    const copy = new THREE.Group().add(prop.clone())
+    copy.name = name
+    copy.position.set(x, 0, z)
+    copy.rotation.set(0, turn, 0)
+    yard.add(copy)
+  }
+  return yard
+}
+
 /**
- * Bake the props of a yard, placed in board space, into `a` and tint `Team`. Lit `Window`
- * panes stay live meshes on `window`, returned in board space so the lights can switch.
+ * Bake a yard's props, with `yard` placed in board space, into `a` and tint `Team`. Lit
+ * `Window` panes stay live meshes on `window`; both come back in board space, with the
+ * footprints of the tall props for contact shadows.
  */
 export function furnish(
   a: Carving,
   kit: THREE.Object3D,
+  layout: YardLayout,
   yard: THREE.Object3D,
   team: string,
   window: THREE.Material,
 ) {
   const glow = new THREE.Group()
-  for (const [name, x, z, turn = 0] of FURNITURE) {
-    const prop = kit.getObjectByName(name)
-    if (!prop) throw new Error(`Missing prop ${name}`)
-    // A holder keeps the node's own transform, which dequantizes meshopt positions.
-    const copy = new THREE.Group().add(prop.clone())
-    copy.position.set(x, 0, z)
-    copy.rotation.set(0, turn, 0)
-    yard.add(copy)
-  }
+  arrange(kit, layout, yard)
   yard.updateMatrixWorld(true)
   const panes: THREE.Mesh[] = []
   yard.traverse((mesh) => {
@@ -176,8 +292,11 @@ export function furnish(
     pane.material = window
     glow.attach(pane)
   }
+  const tall = yard.children
+    .filter((prop) => /^(fir|well)/.test(prop.name))
+    .map((prop) => new THREE.Box3().setFromObject(prop))
   yard.clear()
-  return glow
+  return { glow, tall }
 }
 
 /** A stable variant with its own rig, a team tint and the seat's shared `Window` light. */

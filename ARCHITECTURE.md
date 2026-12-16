@@ -26,7 +26,7 @@ Pure, framework-free TypeScript. `board.ts` defines the 15×15 grid geometry:
 
 - `RING`: the 56-cell shared track, clockwise.
 - `seatPath(seat)`: a player's 62 positions: 55 ring cells, six home-lane cells, then the centre.
-- `SAFE_RING_INDEX`, `START_RING`, `BASE_ORIGIN`, `stableSpots`.
+- `SAFE_RING_INDEX`, `START_RING`, `BASE_ORIGIN`, `yardTurn`.
 
 The ring is 56 cells rather than the classic 52 because this board keeps every move
 edge-adjacent, including the four corner turns. It makes the 3D path continuous and the rules
@@ -85,15 +85,17 @@ and zoom. Board coordinates map `(x, y)` to world `(x - 7, 0, y - 7)`.
   `gltf-transform resample` → `weld` → `meshopt --level high` (decoded by three's `MeshoptDecoder`).
   Stables are animated glTF variants in `src/assets/stables/` (`Idle_Smoke` loop, `Doors_*`,
   `Welcome_Home`), each with a mixer; the `Window` material is cloned per seat to switch the
-  lights. Yard props come from one `src/assets/props.glb` kit and are baked by `furnish()` into
-  a single occluding mesh, except live lantern panes. Both are built in Blender in the sibling
+  lights. `YARDS` holds four yard arrangements (stable, nests, props) in yard space, where -z
+  and +x back onto the board edges; the room code deals one per seat. Props come from one
+  `src/assets/props.glb` kit and are baked by `furnish()` into a single occluding mesh,
+  except live lantern panes. Both are built in Blender in the sibling
   `reindeer/stable` and `reindeer/props` folders and exported with `weld` (or `resample`) →
   `meshopt --level high`; prop clones keep their node transform, which dequantizes positions.
-  `models.test.ts` checks every breed's clips, scarf, ground contact and height, and every
-  stable's clips, tint and footprint. The board uses
+  `models.test.ts` checks every breed's clips, scarf, ground contact and height, every
+  stable's clips, tint and footprint, and that no yard prop or stable covers a nest. The board uses
   one render pass, feathered contact footprints, no shadow maps and at most 2× pixel ratio.
 - Each `(seat, piece)` has a fixed nest, animal, parcel, shadow and selection tab. Layout uses
-  `seatPath`, `stableSpots` and absolute `cellKey` stacks, never an interpolated position.
+  `seatPath`, the dealt yard's nests and absolute `cellKey` stacks, never an interpolated position.
 - `motion.ts` compares consecutive snapshots, not turn numbers or `lastMove` alone. Only a
   witnessed legal move with matching source, destination and victim changes gets playback.
   The actor follows ordered cells; captures return after impact. A finish hands over to a gift.

@@ -10,7 +10,6 @@ import {
   SAFE_RING_INDEX,
   START_RING,
   seatPath,
-  stableSpots,
   yardTurn,
   type Cell,
 } from '@/game/board'
@@ -20,6 +19,7 @@ import {
   Carving,
   footprint,
   furnish,
+  YARDS,
   modelLoader,
   parcel,
   reindeer,
@@ -240,13 +240,14 @@ export class BoardScene {
         .map(({ item }) => item)
     const herd = deal(breeds, ''),
       village = deal(stables, 'stable:'),
+      plans = deal(YARDS, 'yard:'),
       props = new Carving(),
       contacts = new THREE.Group()
-    const contact = (yard: THREE.Object3D, x: number, z: number, w: number, d: number) => {
+    const contact = (at: THREE.Vector3, size: THREE.Vector3, turn = 0) => {
       const patch = this.shadow.clone()
-      patch.scale.set(w, 1, d)
-      patch.position.set(x, 0.006, z).applyMatrix4(yard.matrix)
-      patch.rotation.y = yard.rotation.y
+      patch.scale.set(size.x + 0.45, 1, size.z + 0.45)
+      patch.position.copy(at).setY(YARD + 0.006)
+      patch.rotation.y = turn
       contacts.add(patch)
     }
     TEAM_COLORS.forEach((team, seat) => {
@@ -270,9 +271,13 @@ export class BoardScene {
         if (part instanceof THREE.Mesh && part.material.name === 'Window')
           window.copy(part.material)
       })
-      const building = stable(variant, team, window)
-      building.position.set(0, 0, -2.36).applyMatrix4(yard.matrix)
-      building.rotation.y = yard.rotation.y
+      const plan = plans[seat % plans.length],
+        [x, z, turn = 0] = plan.stable,
+        building = stable(variant, team, window),
+        size = new THREE.Box3().setFromObject(building).getSize(new THREE.Vector3())
+      building.position.set(x, 0, z).applyMatrix4(yard.matrix)
+      building.rotation.y = yard.rotation.y + turn
+      contact(building.position, size, building.rotation.y)
       this.stables.push({
         mixer: new THREE.AnimationMixer(building),
         window,
@@ -282,18 +287,14 @@ export class BoardScene {
         nextAt: 0,
       })
       building.traverse((obj) => obj instanceof THREE.Mesh && this.buildings.push(obj))
-      contact(yard, 0, -2.3, 2.2, 1.5)
-      for (const [x, z, size] of [
-        [-2.12, -2.08, 1.1],
-        [-1.42, -2.5, 0.7],
-        [2.12, -2.12, 0.9],
-      ])
-        contact(yard, x, z, size, size)
-      this.board.add(building, furnish(props, kit.scene, yard, team, window))
+      const { glow, tall } = furnish(props, kit.scene, plan, yard, team, window)
+      for (const box of tall)
+        contact(box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3()))
+      this.board.add(building, glow)
       const breed = herd[seat % herd.length],
         present = parcel(team)
-      stableSpots(seat).forEach((spot, piece) => {
-        const nest = world(spot, NEST)
+      plan.nests.forEach(([x, z], piece) => {
+        const nest = new THREE.Vector3(x, 0, z).applyMatrix4(yard.matrix).setY(NEST)
         a.paint(
           P.ice,
           new THREE.CylinderGeometry(0.605, 0.65, 0.065, 16),
