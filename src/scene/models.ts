@@ -9,7 +9,7 @@ import { PALETTE as P, TEAM_COLORS } from '@/game/theme'
 export class Carving {
   private parts: THREE.BufferGeometry[] = []
 
-  paint(color: string, part: THREE.BufferGeometry, x = 0, y = 0, z = 0) {
+  paint(color: THREE.ColorRepresentation, part: THREE.BufferGeometry, x = 0, y = 0, z = 0) {
     const geometry = part.index ? part.toNonIndexed() : part
     geometry.deleteAttribute('uv')
     geometry.translate(x, y, z)
@@ -45,6 +45,18 @@ export class Carving {
     )
   }
 
+  /** Bake a loaded mesh at its world transform; quantized glTF positions become floats. */
+  bake(mesh: THREE.Mesh, color: THREE.Color) {
+    const source = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry
+    const position = source.getAttribute('position')
+    const floats = new Float32Array(position.count * 3)
+    for (let i = 0; i < floats.length; i++)
+      floats[i] = position.getComponent(Math.floor(i / 3), i % 3)
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(floats, 3))
+    this.paint(color, geometry.applyMatrix4(mesh.matrixWorld))
+  }
+
   mesh() {
     const geometry = mergeGeometries(this.parts)
     if (!geometry) throw new Error('Incompatible carving attributes')
@@ -55,8 +67,8 @@ export class Carving {
   }
 }
 
-/** Every breed shares one rig, the `Idle_*` clips and a white `Team` scarf material. */
-export const breedLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+/** Reindeer, stables and props are meshopt glTF with white `Team` materials to tint. */
+export const modelLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 
 /** Local +Z is forward, hoof soles are at zero. */
 export function reindeer(breed: GLTF, team: string) {
@@ -110,88 +122,79 @@ export function footprint() {
   )
 }
 
-export function stable(team: string, shadow: ReturnType<typeof footprint>) {
-  const a = new Carving()
-  const windows = new THREE.Group()
-  const yard = new THREE.Group()
-  const contact = (x: number, z: number, w: number, d: number) => {
-    const patch = shadow.clone()
-    patch.scale.set(w, 1, d)
-    patch.position.set(x, 0.006, z)
-    yard.add(patch)
+/** Yard furniture in yard space: the stable backs onto -z, the nests open towards +z. */
+const FURNITURE: [name: string, x: number, z: number, turn?: number][] = [
+  ['fir_tall', -2.12, -2.08],
+  ['fir_small', -1.42, -2.5, 1],
+  ['fir_medium', 2.12, -2.12, 2],
+  ['snow_mound_small', 1.45, -2.52],
+  ['log_pile', -1.32, -1.58, 0.2],
+  ['lantern', 1.22, -1.6, Math.PI],
+  ['trough', 0, -0.6],
+  ...[-0.75, 0.25, 1.25].flatMap((z): [string, number, number, number][] => [
+    ['fence_straight', -2.55, z, -Math.PI / 2],
+    [z === 0.25 ? 'fence_gate' : 'fence_straight', 2.55, z, -Math.PI / 2],
+  ]),
+  ['fence_post', -2.55, 1.75],
+  ['fence_post', 2.55, 1.75],
+  ['signpost', -2.18, 2.28, 0.5],
+  ['snow_mound_small', 0, 2.36, 0.4],
+  ['hay_bale', 1.92, 2.3, 0.2],
+  ['rock_small', 2.36, 1.98],
+]
+
+/**
+ * Bake the props of a yard, placed in board space, into `a` and tint `Team`. Lit `Window`
+ * panes stay live meshes on `window`, returned in board space so the lights can switch.
+ */
+export function furnish(
+  a: Carving,
+  kit: THREE.Object3D,
+  yard: THREE.Object3D,
+  team: string,
+  window: THREE.Material,
+) {
+  const glow = new THREE.Group()
+  for (const [name, x, z, turn = 0] of FURNITURE) {
+    const prop = kit.getObjectByName(name)
+    if (!prop) throw new Error(`Missing prop ${name}`)
+    // A holder keeps the node's own transform, which dequantizes meshopt positions.
+    const copy = new THREE.Group().add(prop.clone())
+    copy.position.set(x, 0, z)
+    copy.rotation.set(0, turn, 0)
+    yard.add(copy)
   }
-  // Both gable ends face the player at different points in the orbit.
-  const rear = -2.36
-  a.box(P.timber, 0, 0.34, rear, 1.42, 0.68, 0.74)
-  a.paint(
-    team,
-    new THREE.CylinderGeometry(0.385, 0.385, 0.74, 3).rotateX(-Math.PI / 2).scale(2, 1, 1),
-    0,
-    0.725,
-    rear,
-  )
-  const pane = new THREE.Mesh(
-    new THREE.BoxGeometry(0.22, 0.235, 0.03),
-    new THREE.MeshBasicMaterial({ color: P.windowLight }),
-  )
-  for (const s of [-1, 1]) {
-    const face = rear + s * 0.38
-    a.box(P.hoof, 0, 0.295, face, 0.6, 0.59, 0.06)
-    a.box(team, 0, 0.27, face + s * 0.04, 0.49, 0.54, 0.04)
-    for (const r of [-1, 1]) {
-      a.box(P.timberLight, 0.665 * r, 0.35, face, 0.105, 0.7, 0.08)
-      a.box(P.cream, 0, 0.27, face + s * 0.07, 0.044, 0.64, 0.03, r * 0.72)
-      const light = pane.clone()
-      light.position.set(r * 0.468, 0.38, face + s * 0.028)
-      windows.add(light)
-      a.box(P.timberLight, r * 0.468, 0.38, face + s * 0.049, 0.025, 0.26, 0.025)
-      a.box(P.timberLight, r * 0.468, 0.38, face + s * 0.049, 0.24, 0.024, 0.025)
-    }
-    a.box(P.timberLight, 0, 0.637, face, 1.47, 0.075, 0.08)
-    a.box(P.timber, s * 0.411, 0.817, rear, 1.015, 0.115, 0.99, -s * 0.51)
-    a.box(P.snow, s * 0.407, 0.908, rear, 1.04, 0.129, 1.04, -s * 0.51)
-    a.jewel(P.snow, s * 0.823, 0.685, rear + s * 0.18, 0.104, 0.081, 0.23)
-    a.box(P.timberLight, s * 0.717, 0.335, rear, 0.05, 0.092, 0.73)
-    a.jewel(P.snow, s * 0.755, 0.064, rear + 0.3, 0.32, 0.14, 0.305)
+  yard.updateMatrixWorld(true)
+  const panes: THREE.Mesh[] = []
+  yard.traverse((mesh) => {
+    if (!(mesh instanceof THREE.Mesh)) return
+    const { name, color } = mesh.material as THREE.MeshStandardMaterial
+    if (name === 'Window') panes.push(mesh)
+    else a.bake(mesh, name === 'Team' ? new THREE.Color(team) : color)
+  })
+  for (const pane of panes) {
+    pane.material = window
+    glow.attach(pane)
   }
-  a.box(P.timber, 0.485, 1, rear - 0.12, 0.18, 0.44, 0.18)
-  a.box(P.snow, 0.485, 1.23, rear - 0.12, 0.228, 0.083, 0.228)
-  contact(0, rear + 0.19, 2.53, 1.62)
-  for (const [x, z, h] of [
-    [-2.18, -2.12, 1.16],
-    [-1.55, -2.34, 0.79],
-    [2.22, 2.18, 0.96],
-    [1.66, 2.36, 0.64],
-  ]) {
-    contact(x, z, 1.1 * h, 1.1 * h)
-    for (let i = 0; i < 3; i++) {
-      const width = h * (0.37 - 0.065 * i)
-      const y = h * (0.27 + i * 0.238)
-      a.paint(i === 0 ? P.pineLight : P.fir, new THREE.ConeGeometry(width, h * 0.48, 7), x, y, z)
-      a.paint(
-        P.snow,
-        new THREE.ConeGeometry(width * 0.85, h * 0.405, 7).rotateZ(0.105 * (1 - i)),
-        x,
-        y + h * 0.081,
-        z,
-      )
-    }
-  }
-  for (const s of [-1, 1]) {
-    const x = 2.57 * s
-    for (const z of [-0.85, 0, 0.85]) {
-      a.box(P.timber, x, 0.175, z, 0.13, 0.35, 0.13)
-      a.box(P.snow, x, 0.36, z, 0.17, 0.07, 0.17)
-    }
-    a.box(P.timberLight, x, 0.205, 0, 0.078, 0.12, 1.8)
-    a.box(P.snow, x, 0.29, 0, 0.1, 0.05, 1.78)
-    a.jewel(P.snow, x, 0.015, -0.68, 0.24, 0.108, 0.62)
-    a.jewel(P.snow, x - 0.08 * s, 0.015, -0.19, 0.255, 0.082, 0.39)
-    a.jewel(P.snow, x, 0.015, 1.79, 0.19, 0.121, 0.54)
-  }
-  yard.scale.y = 0.88
-  yard.add(a.mesh(), windows)
-  return { yard, windows }
+  yard.clear()
+  return glow
+}
+
+/** A stable variant with its own rig, a team tint and the seat's shared `Window` light. */
+export function stable(variant: GLTF, team: string, window: THREE.Material) {
+  const building = clone(variant.scene)
+  building.animations = variant.animations
+  building.traverse((part) => {
+    if (!(part instanceof THREE.Mesh)) return
+    // Skinned smoke can drift outside the rest bounds.
+    part.frustumCulled = false
+    const material = part.material as THREE.MeshStandardMaterial
+    if (material.name === 'Team') {
+      part.material = material.clone()
+      part.material.color.set(team)
+    } else if (material.name === 'Window') part.material = window
+  })
+  return building
 }
 
 /** Alternating ridges on a folded five-point star, or a flush four-point inlay. */

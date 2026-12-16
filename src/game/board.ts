@@ -138,13 +138,21 @@ export function ringIndexAt(seat: number, pos: number): number {
   return pos <= TRACK_END ? (START_RING[seat] + pos) % RING.length : -1
 }
 
-/** Four resting spots inside a seat's stable. */
+/** Quarter turns of a seat's yard, so each stable backs onto the board edge. */
+export function yardTurn(seat: number) {
+  return Math.PI - (seat * Math.PI) / 2
+}
+
+/** Four resting spots inside a seat's stable, in the same yard layout for every seat. */
 export function stableSpots(seat: number): Cell[] {
   const o = BASE_ORIGIN[seat]
+  const c = Math.round(Math.cos(yardTurn(seat))),
+    s = Math.round(Math.sin(yardTurn(seat)))
+  // Yard space: the stable stands at -z, the nests open towards +z.
   return [
-    { x: o.x + 1.5, y: o.y + 1.5 },
-    { x: o.x + 4, y: o.y + 1.5 },
-    { x: o.x + 1.5, y: o.y + 4 },
-    { x: o.x + 4, y: o.y + 4 },
-  ]
+    [-1.25, -0.6],
+    [1.25, -0.6],
+    [-1.25, 1.5],
+    [1.25, 1.5],
+  ].map(([x, z]) => ({ x: o.x + 2.5 + x * c + z * s, y: o.y + 2.5 - x * s + z * c }))
 }

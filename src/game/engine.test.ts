@@ -9,6 +9,7 @@ import {
   START_RING,
   seatPath,
   stableSpots,
+  yardTurn,
 } from './board'
 import { applyMove, applyRoll, createGame, legalMoves, passTurn, type GameState } from './engine'
 
@@ -64,6 +65,21 @@ describe('board', () => {
         expect(Math.abs(cell.x - prev.x) + Math.abs(cell.y - prev.y)).toBe(1)
       })
     }
+  })
+
+  it('lays out every stable yard the same way, turned to its seat', () => {
+    const local = (seat: number) =>
+      stableSpots(seat).map(({ x, y }) => {
+        const dx = x - BASE_ORIGIN[seat].x - 2.5,
+          dy = y - BASE_ORIGIN[seat].y - 2.5,
+          t = yardTurn(seat)
+        return [dx * Math.cos(t) - dy * Math.sin(t), dx * Math.sin(t) + dy * Math.cos(t)]
+      })
+    for (let seat = 1; seat < 4; seat++)
+      local(seat).forEach(([x, z], i) => {
+        expect(x).toBeCloseTo(local(0)[i][0])
+        expect(z).toBeCloseTo(local(0)[i][1])
+      })
   })
 
   it('keeps stable spots inside their quadrant', () => {

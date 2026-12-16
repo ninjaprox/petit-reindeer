@@ -11,14 +11,16 @@ import {
   START_RING,
   seatPath,
   stableSpots,
+  yardTurn,
   type Cell,
 } from '@/game/board'
 import { STABLE, cellKey, legalMoves, type GameState } from '@/game/engine'
 import { PALETTE as P, TEAM_COLORS } from '@/game/theme'
 import {
-  breedLoader,
   Carving,
   footprint,
+  furnish,
+  modelLoader,
   parcel,
   reindeer,
   stable,
@@ -35,16 +37,18 @@ import {
   type Transition,
 } from '@/scene/motion'
 
-// The lazy board chunk resolves once every breed is parsed, so pieces never pop in.
-const breeds = await Promise.all(
-  Object.values(
-    import.meta.glob<string>('@/assets/reindeer/*.glb', {
-      query: '?url',
-      import: 'default',
-      eager: true,
-    }),
-  ).map((url) => breedLoader.loadAsync(url)),
-)
+const load = (urls: Record<string, string>) =>
+  Promise.all(Object.values(urls).map((url) => modelLoader.loadAsync(url)))
+// The lazy board chunk resolves once every model is parsed, so nothing pops in.
+const [breeds, stables, [kit]] = await Promise.all([
+  load(
+    import.meta.glob('@/assets/reindeer/*.glb', { query: '?url', import: 'default', eager: true }),
+  ),
+  load(
+    import.meta.glob('@/assets/stables/*.glb', { query: '?url', import: 'default', eager: true }),
+  ),
+  load(import.meta.glob('@/assets/props.glb', { query: '?url', import: 'default', eager: true })),
+])
 
 const TILE = 0.16
 const YARD = 0.29
@@ -77,6 +81,14 @@ interface Motion {
   timing: Timing | null // null: make room for a stack mate without jumping
   variation: number
 }
+interface StableView {
+  mixer: THREE.AnimationMixer
+  window: THREE.MeshStandardMaterial
+  lit: boolean
+  awake: boolean
+  open: boolean
+  nextAt: number
+}
 interface PieceView {
   seat: number
   piece: number
@@ -106,7 +118,7 @@ export class BoardScene {
   private camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 200)
   private controls: OrbitControls
   private pieces: PieceView[] = []
-  private windows: THREE.Group[] = []
+  private stables: StableView[] = []
   private buildings: THREE.Mesh[] = []
   private shadow = footprint()
   private brass = new THREE.MeshStandardMaterial({
@@ -133,7 +145,7 @@ export class BoardScene {
   private press: { x: number; y: number; view: PieceView } | null = null
   private hover: PieceView | null = null
 
-  /** `room` seeds the breed draw, so every player at the table sees the same herd. */
+  /** `room` seeds the breed and stable draws, so every player at the table sees the same village. */
   constructor(container: HTMLElement, room: string, onPiece: (piece: number) => void) {
     this.container = container
     this.onPiece = onPiece
@@ -221,9 +233,22 @@ export class BoardScene {
     // FNV-1a of the room code: a random-looking breed per team, the same on every device.
     const hash = (text: string) =>
       [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0
-    const herd = breeds
-      .map((breed, i) => ({ breed, key: hash(`${i}:${room.toUpperCase()}`) }))
-      .sort((a, b) => a.key - b.key)
+    const deal = <T>(items: T[], salt: string) =>
+      items
+        .map((item, i) => ({ item, key: hash(`${salt}${i}:${room.toUpperCase()}`) }))
+        .sort((a, b) => a.key - b.key)
+        .map(({ item }) => item)
+    const herd = deal(breeds, ''),
+      village = deal(stables, 'stable:'),
+      props = new Carving(),
+      contacts = new THREE.Group()
+    const contact = (yard: THREE.Object3D, x: number, z: number, w: number, d: number) => {
+      const patch = this.shadow.clone()
+      patch.scale.set(w, 1, d)
+      patch.position.set(x, 0.006, z).applyMatrix4(yard.matrix)
+      patch.rotation.y = yard.rotation.y
+      contacts.add(patch)
+    }
     TEAM_COLORS.forEach((team, seat) => {
       paths[seat].slice(RING_STEPS, FINISH).forEach((cell, i) => block(cell, stepTop(i), team))
       const origin = BASE_ORIGIN[seat]
@@ -235,15 +260,37 @@ export class BoardScene {
       ] as const) {
         a.paint(color, new RoundedBoxGeometry(width, h, width, 1, 0.07), center.x, y, center.z)
       }
-      const { yard, windows } = stable(team, this.shadow)
+      const yard = new THREE.Group()
       yard.position.copy(center).setY(YARD)
-      yard.rotation.y = Math.PI - (seat * Math.PI) / 2
-      this.windows.push(windows)
-      yard.traverse((obj) => {
-        if (obj instanceof THREE.Mesh && !obj.material.transparent) this.buildings.push(obj)
+      yard.rotation.y = yardTurn(seat)
+      yard.updateMatrix()
+      const variant = village[seat % village.length]
+      const window = new THREE.MeshStandardMaterial()
+      variant.scene.traverse((part) => {
+        if (part instanceof THREE.Mesh && part.material.name === 'Window')
+          window.copy(part.material)
       })
-      this.board.add(yard)
-      const { breed } = herd[seat % herd.length],
+      const building = stable(variant, team, window)
+      building.position.set(0, 0, -2.36).applyMatrix4(yard.matrix)
+      building.rotation.y = yard.rotation.y
+      this.stables.push({
+        mixer: new THREE.AnimationMixer(building),
+        window,
+        lit: false,
+        awake: false,
+        open: false,
+        nextAt: 0,
+      })
+      building.traverse((obj) => obj instanceof THREE.Mesh && this.buildings.push(obj))
+      contact(yard, 0, -2.3, 2.2, 1.5)
+      for (const [x, z, size] of [
+        [-2.12, -2.08, 1.1],
+        [-1.42, -2.5, 0.7],
+        [2.12, -2.12, 0.9],
+      ])
+        contact(yard, x, z, size, size)
+      this.board.add(building, furnish(props, kit.scene, yard, team, window))
+      const breed = herd[seat % herd.length],
         present = parcel(team)
       stableSpots(seat).forEach((spot, piece) => {
         const nest = world(spot, NEST)
@@ -296,7 +343,9 @@ export class BoardScene {
     a.paint(P.gold, new THREE.CylinderGeometry(0.55, 0.55, 0.08, 24), 0, STAGE - 0.06, 0)
     const destination = new THREE.Mesh(star(5, 0.495, 0.17), this.brass)
     destination.position.y = STAGE + 0.006
-    this.board.add(destination, a.mesh())
+    const yards = props.mesh()
+    this.buildings.push(yards)
+    this.board.add(destination, a.mesh(), yards, contacts)
     const fleck = new THREE.Mesh(
       new THREE.OctahedronGeometry(1),
       new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
@@ -339,7 +388,10 @@ export class BoardScene {
 
   private layout(state: GameState) {
     const stacks = new Map<string, PieceView[]>()
-    this.windows.forEach((group, seat) => (group.visible = !!state.players[seat]))
+    this.stables.forEach((view, seat) => {
+      view.lit = !!state.players[seat]
+      view.window.emissiveIntensity = view.lit ? 1 : 0
+    })
     for (const v of this.pieces) {
       const pos = state.players[v.seat]?.pieces[v.piece]
       v.pos = pos
@@ -421,6 +473,32 @@ export class BoardScene {
       v.idleAt = v.clipEnd + 1500 + Math.random() * 6000
     }
     v.mixer.update(delta)
+  }
+
+  /** Lived-in stables smoke on a loop and open their doors now and then. */
+  private bustle(view: StableView, now: number, delta: number) {
+    if (!view.lit || this.reduce.matches) {
+      // Stopping restores the rest pose: doors shut, chimney still.
+      if (view.awake) view.mixer.stopAllAction()
+      view.awake = view.open = false
+      view.nextAt = Math.max(view.nextAt, now + 2000 + Math.random() * 6000)
+      return
+    }
+    if (!view.awake) view.mixer.clipAction('Idle_Smoke')!.play()
+    view.awake = true
+    if (now >= view.nextAt) {
+      const name = view.open ? 'Doors_Close' : Math.random() < 0.5 ? 'Doors_Open' : 'Welcome_Home'
+      // The door clips share bones: only one runs at a time.
+      for (const other of ['Doors_Open', 'Doors_Close', 'Welcome_Home'])
+        view.mixer.existingAction(other)?.stop()
+      const action = view.mixer.clipAction(name)!.reset().setLoop(THREE.LoopOnce, 1)
+      action.clampWhenFinished = name === 'Doors_Open'
+      action.play()
+      view.open = name === 'Doors_Open'
+      view.nextAt =
+        now + action.getClip().duration * 1000 + (view.open ? 2500 : 7000) * (1 + Math.random())
+    }
+    view.mixer.update(delta)
   }
 
   private contact(v: PieceView, point: THREE.Vector3, size: number, lift = 0) {
@@ -634,6 +712,7 @@ export class BoardScene {
       to,
       this.reduce.matches ? 1 : 1 - (1 - progress(now - start, 450)) ** 3,
     )
+    for (const view of this.stables) this.bustle(view, now, delta)
     for (const v of this.pieces) {
       if (v.motion) this.animate(v, v.motion, now)
       this.idle(v, now, delta)

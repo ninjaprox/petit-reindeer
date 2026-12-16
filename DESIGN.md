@@ -47,8 +47,11 @@ carry hierarchy before size does.
 ## The board
 
 - 15×15 grid, 56-cell ring, six-cell home lanes, central star.
-- A miniature winter village on a pine slab with a brass tray edge. Snow-capped timber
-  stables, fences and tiered firs frame four open nests in each team-painted courtyard.
+- A miniature winter village on a pine slab with a brass tray edge. Every team-painted
+  courtyard has the same layout, turned to its seat: a snow-capped stable backing onto the
+  board edge, firs, a log pile and a lantern behind it, fenced sides with a gate, a trough
+  between four open nests, and a team signpost and hay bale at the front. The room code deals
+  one of four stables per team (`classic`, `lodge`, `barn`, `chalet`), the same on every screen.
 - Bevelled ivory track blocks, ring inlays on team entries and four-point inlays on the other
   safe squares. Six rising team steps lead to a folded five-point brass star on dark pine.
 - Carved wooden reindeer with red noses, cream muzzles, dark hooves and broad team scarves
@@ -73,11 +76,13 @@ for quiet actions. Radii: 14 px controls, 20 px cards, 30 px paper panels.
 - On impact a small puff of snow cues the captured reindeer's higher return (440 ms).
   A finisher rises into a brief gold glint at the star, leaving a parcel in its nest
   (700–920 ms total). Neither effect delays controls or the winning dialog.
-- Snow drifts continuously at low contrast. The village itself stays still between moves.
+- Snow drifts continuously at low contrast. Between moves only occupied stables live: their
+  windows glow, chimneys smoke on a loop, and now and then the doors swing open and shut or
+  play a welcome (7–14 s apart). Empty stables stay dark and still.
 - Resting reindeer idle on their own: a random breathe, look-around or paw clip (4–6 s), then
   a 1.5–7.5 s pause. A move stops the clip at rest pose before the hop.
 - With `prefers-reduced-motion`, positions, gifts and orientation settle immediately, with
-  no automatic travel, idle clips, effects or orbit inertia. Manual orbit and zoom remain available.
+  no automatic travel, idle or stable clips, effects or orbit inertia. Manual orbit and zoom remain available.
 
 ## Writing
 

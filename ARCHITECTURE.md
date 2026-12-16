@@ -83,7 +83,14 @@ and zoom. Board coordinates map `(x, y)` to world `(x - 7, 0, y - 7)`.
   cloned with `SkeletonUtils` and tinted through their `Team` material. Each has its own
   `AnimationMixer`. Build each breed from its Blender export with
   `gltf-transform resample` → `weld` → `meshopt --level high` (decoded by three's `MeshoptDecoder`).
-  `models.test.ts` checks every breed's clips, scarf, ground contact and height. The board uses
+  Stables are animated glTF variants in `src/assets/stables/` (`Idle_Smoke` loop, `Doors_*`,
+  `Welcome_Home`), each with a mixer; the `Window` material is cloned per seat to switch the
+  lights. Yard props come from one `src/assets/props.glb` kit and are baked by `furnish()` into
+  a single occluding mesh, except live lantern panes. Both are built in Blender in the sibling
+  `reindeer/stable` and `reindeer/props` folders and exported with `weld` (or `resample`) →
+  `meshopt --level high`; prop clones keep their node transform, which dequantizes positions.
+  `models.test.ts` checks every breed's clips, scarf, ground contact and height, and every
+  stable's clips, tint and footprint. The board uses
   one render pass, feathered contact footprints, no shadow maps and at most 2× pixel ratio.
 - Each `(seat, piece)` has a fixed nest, animal, parcel, shadow and selection tab. Layout uses
   `seatPath`, `stableSpots` and absolute `cellKey` stacks, never an interpolated position.
