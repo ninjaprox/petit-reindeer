@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "threejs-asset-pipeline": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "9187f3f4ccb4961ed13a903a351e8acc84fd3a8fb270d303b38d88f951f4797e",
+      "skillPath": "skills/threejs-asset-pipeline/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
