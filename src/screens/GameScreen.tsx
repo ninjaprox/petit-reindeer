@@ -3,6 +3,7 @@ import { LogOut, RotateCcw, WifiOff } from 'lucide-react'
 
 import { Die } from '@/components/Die'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import {
   Dialog,
   DialogContent,
@@ -20,6 +21,14 @@ import { EMOTES, type ConnectionStatus, type Emote, type LobbyState } from '@/ne
 const Board3D = lazy(() =>
   import('@/components/Board3D').then((module) => ({ default: module.Board3D })),
 )
+
+const LOADING_LINES = [
+  'Calling reindeers home…',
+  'Waking the stable lights…',
+  'Shuffling the village…',
+  'Sprinkling snow on the board…',
+  'Untangling the reins…',
+]
 
 interface GameScreenProps {
   state: GameState
@@ -51,6 +60,7 @@ export function GameScreen({
   onLeave,
 }: GameScreenProps) {
   const [dismissedTurn, setDismissedTurn] = useState<number | null>(null)
+  const [loadingLine] = useState(() => LOADING_LINES[Math.floor(Math.random() * LOADING_LINES.length)])
   const current = state.players[state.current]
   const myTurn = mySeat === state.current
   const over = state.phase === 'over'
@@ -104,7 +114,14 @@ export function GameScreen({
       </header>
 
       <div className="relative min-h-0 flex-1">
-        <Suspense fallback={<div className="h-full w-full" />}>
+        <Suspense
+          fallback={
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-snow/70">
+              <Spinner className="size-6" />
+              <p className="text-sm">{loadingLine}</p>
+            </div>
+          }
+        >
           <Board3D
             state={state}
             room={lobby.code}
