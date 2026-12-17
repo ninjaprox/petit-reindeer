@@ -130,6 +130,7 @@ export class BoardScene {
   })
   private flecks: THREE.Mesh<THREE.OctahedronGeometry, THREE.MeshBasicMaterial>[] = []
   private accent: { start: number; at: THREE.Vector3; gold: boolean } | null = null
+  private emote: { view: PieceView; sprite: THREE.Sprite; start: number } | null = null
   private previous: GameState | null = null
   private reconnect = false
   private reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -357,6 +358,54 @@ export class BoardScene {
       this.flecks.push(part)
       this.board.add(part)
     }
+  }
+
+  /** Pops a player's emote above one of their reindeer. */
+  showEmote(seat: number, emoji: string) {
+    const herd = this.pieces.filter((v) => v.seat === seat && v.group.visible)
+    const context = herd.length ? document.createElement('canvas').getContext('2d') : null
+    if (!context) return
+    this.clearEmote()
+    const canvas = context.canvas
+    canvas.width = canvas.height = 128
+    context.font = '104px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.fillText(emoji, 64, 70)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }),
+    )
+    sprite.center.set(0.5, 0)
+    sprite.renderOrder = 10
+    this.board.add(sprite)
+    this.emote = {
+      view: herd[Math.floor(Math.random() * herd.length)],
+      sprite,
+      start: performance.now(),
+    }
+  }
+
+  private clearEmote() {
+    if (!this.emote) return
+    const { sprite } = this.emote
+    this.board.remove(sprite)
+    sprite.material.map?.dispose()
+    sprite.material.dispose()
+    this.emote = null
+  }
+
+  private popEmote(now: number) {
+    if (!this.emote) return
+    const { view, sprite } = this.emote
+    const p = progress(now - this.emote.start, 2600)
+    const still = this.reduce.matches
+    sprite.position.copy(view.group.position)
+    sprite.position.y += 1.15 * view.group.scale.x + 0.9 + (still ? 0 : 0.35 * p)
+    sprite.scale.setScalar(0.8 * (still ? 1 : 0.7 + 0.3 * Math.min(1, p * 6)))
+    sprite.material.opacity = still ? 1 - p : Math.min(1, p * 8) * (p > 0.75 ? (1 - p) / 0.25 : 1)
+    if (p === 1) this.clearEmote()
   }
 
   suspendMotion() {
@@ -731,6 +780,7 @@ export class BoardScene {
       }
     }
     this.sparkle(now)
+    this.popEmote(now)
     this.renderer.render(this.scene, this.camera)
   }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { GameState } from '@/game/engine'
+import type { Emote } from '@/net/protocol'
 import { BoardScene } from '@/scene/boardScene'
 
 interface Board3DProps {
@@ -7,10 +8,11 @@ interface Board3DProps {
   room: string
   reconnecting: boolean
   mySeat: number | null
+  emote: { id: number; seat: number; emoji: Emote } | null
   onMove: (piece: number) => void
 }
 
-export function Board3D({ state, room, mySeat, onMove, reconnecting }: Board3DProps) {
+export function Board3D({ state, room, mySeat, emote, onMove, reconnecting }: Board3DProps) {
   const container = useRef<HTMLDivElement>(null)
   const scene = useRef<BoardScene | null>(null)
   const moveRef = useRef(onMove)
@@ -31,6 +33,10 @@ export function Board3D({ state, room, mySeat, onMove, reconnecting }: Board3DPr
   useEffect(() => {
     if (reconnecting) scene.current?.suspendMotion()
   }, [reconnecting])
+
+  useEffect(() => {
+    if (emote) scene.current?.showEmote(emote.seat, emote.emoji)
+  }, [emote])
 
   useEffect(() => {
     scene.current?.setState(state, mySeat)

@@ -109,10 +109,14 @@ export function GameScreen({
             state={state}
             room={lobby.code}
             mySeat={mySeat}
+            emote={emote}
             onMove={onMove}
             reconnecting={status === 'reconnecting'}
           />
         </Suspense>
+        <p className="sr-only" aria-live="polite">
+          {emote ? `${state.players[emote.seat]?.name} reacted ${emote.emoji}` : ''}
+        </p>
         {status === 'reconnecting' && (
           <div className="absolute inset-x-4 top-3 rounded-full bg-cranberry/90 px-4 py-2 text-center text-xs font-medium text-white">
             Reconnecting…
@@ -121,17 +125,6 @@ export function GameScreen({
         {error && (
           <div className="absolute inset-x-4 top-3 rounded-xl bg-cranberry/90 px-4 py-2 text-center text-xs font-medium text-white">
             {error}
-          </div>
-        )}
-        {emote && (
-          <div
-            key={emote.id}
-            className="emote-pop pointer-events-none absolute top-3 right-4 flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 backdrop-blur"
-          >
-            <span className="text-lg leading-none">{emote.emoji}</span>
-            <span className="text-xs font-medium text-snow/70">
-              {state.players[emote.seat]?.name}
-            </span>
           </div>
         )}
       </div>
